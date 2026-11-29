@@ -18,7 +18,7 @@
 - [x] Drag and Drop
 - [ ] Save in browser storage: local o session storage, etc
 - [x] Render mermaid
-- [ ] Add draft: Empty markdown files
+- [x] Add draft: Empty markdown files
 - [ ] Open folder and diplay it in sidebar.
 - [ ] show 3 categories in sidebar: files, folders, draft files.
 - [x] Add new skill for developing new features: how to fit new features (quality code), TDD, etc

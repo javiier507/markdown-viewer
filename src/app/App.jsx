@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
-import { useOpenFiles } from '../features/library/useOpenFiles.js'
+import { useOpenDocuments } from '../features/library/useOpenDocuments.js'
 import { useScrollActiveIntoView } from '../features/library/useScrollActiveIntoView.js'
 import { useTauriOpenFile } from '../platform/tauri/useTauriOpenFile.js'
 import { useTauriFileDrop } from '../platform/tauri/useTauriFileDrop.js'
@@ -11,34 +11,35 @@ import { useFileDrop } from '../features/library/useFileDrop.js'
 import HiddenFileInput from '../features/library/HiddenFileInput.jsx'
 import Sidebar from '../features/library/Sidebar.jsx'
 import MarkdownView from '../features/reader/MarkdownView.jsx'
-import { SHORTCUTS, matchesShortcut } from '../shared/keyboard/shortcuts.js'
+import { SHORTCUTS, isEditableTarget, matchesShortcut } from '../shared/keyboard/shortcuts.js'
 import EmptyState from './EmptyState.jsx'
 
 function App() {
   const {
-    files,
+    documents,
     activeId,
-    activeFile,
+    activeDocument,
     addFiles,
     addFileFromPath,
     addFilesFromPaths,
-    removeFile,
-    selectFile,
+    addDraft,
+    removeDocument,
+    selectDocument,
     updateFileContent,
-  } = useOpenFiles()
-  const activeItemRef = useScrollActiveIntoView(activeId)
+  } = useOpenDocuments()
   const fileInputRef = useRef(null)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const activeItemRef = useScrollActiveIntoView(activeId, isSidebarCollapsed)
   const sidebarRef = useRef(null)
 
-  const collapseSidebarOnCompactScreen = () => {
+  const collapseSidebarOnCompactScreen = useCallback(() => {
     if (!window.matchMedia('(max-width: 1024px)').matches) return
     const sidebar = sidebarRef.current
     if (sidebar?.querySelector('.sidebar__content')?.contains(document.activeElement)) {
       sidebar.querySelector('.sidebar__toggle')?.focus()
     }
     setIsSidebarCollapsed(true)
-  }
+  }, [])
 
   const openFiles = async (fileList) => {
     if (await addFiles(fileList)) collapseSidebarOnCompactScreen()
@@ -49,8 +50,8 @@ function App() {
   const openFilesFromPaths = (payloads) => {
     if (addFilesFromPaths(payloads)) collapseSidebarOnCompactScreen()
   }
-  const selectDocument = (id) => {
-    selectFile(id)
+  const openDocument = (id) => {
+    selectDocument(id)
     collapseSidebarOnCompactScreen()
   }
 
@@ -68,14 +69,14 @@ function App() {
     const payloads = await pickFilesFromDialog()
     if (payloads.length > 0) openFilesFromPaths(payloads)
   }
-  const hasFiles = files.length > 0
+  const hasDocuments = documents.length > 0
   const toggleSidebar = useCallback(() => {
     setIsSidebarCollapsed((isCollapsed) => !isCollapsed)
   }, [])
 
   // Only native files keep a path; browser File objects cannot be reread reliably.
   const refreshFile = async (id) => {
-    const file = files.find((f) => f.id === id)
+    const file = documents.find((document) => document.id === id)
     if (!file?.path) return
     const payload = await readFileFromPath(file.path)
     if (payload) updateFileContent(id, payload.content)
@@ -86,17 +87,26 @@ function App() {
   })
 
   useEffect(() => {
+    const handlePaste = (event) => {
+      if (event.defaultPrevented || isEditableTarget(event.target)) return
+      if (!addDraft(event.clipboardData?.getData('text/plain') ?? '')) return
+
+      event.preventDefault()
+      collapseSidebarOnCompactScreen()
+    }
+
+    window.addEventListener('paste', handlePaste)
+    return () => window.removeEventListener('paste', handlePaste)
+  }, [addDraft, collapseSidebarOnCompactScreen])
+
+  useEffect(() => {
     const handleKeyDown = (event) => {
-      if (!hasFiles || event.defaultPrevented || event.repeat || event.isComposing) return
+      if (!hasDocuments || event.defaultPrevented || event.repeat || event.isComposing) return
       const isToggleSidebar = matchesShortcut(event, SHORTCUTS.toggleSidebar)
       const isRefreshFile = matchesShortcut(event, SHORTCUTS.refreshFile)
       if (!isToggleSidebar && !isRefreshFile) return
-      if (isRefreshFile && !activeFile?.path) return
-
-      const target = event.target
-      if (target instanceof HTMLElement
-        && (target.closest('input, textarea, select') || target.isContentEditable
-          || target.closest('[contenteditable]:not([contenteditable="false"])'))) return
+      if (isRefreshFile && !activeDocument?.path) return
+      if (isEditableTarget(event.target)) return
 
       event.preventDefault()
       if (isToggleSidebar) toggleSidebar()
@@ -105,22 +115,22 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [hasFiles, activeId, activeFile?.path, toggleSidebar])
+  }, [hasDocuments, activeId, activeDocument?.path, toggleSidebar])
 
   return (
-    <div className={`app ${hasFiles ? '' : 'app--empty'}`} {...dropHandlers}>
+    <div className={`app ${hasDocuments ? '' : 'app--empty'}`} {...dropHandlers}>
       <HiddenFileInput ref={fileInputRef} onFilesSelected={openFiles} />
 
-      {hasFiles && (
+      {hasDocuments && (
         <Sidebar
           ref={sidebarRef}
-          files={files}
+          documents={documents}
           activeId={activeId}
           activeItemRef={activeItemRef}
           isCollapsed={isSidebarCollapsed}
           onAdd={openFilePicker}
-          onSelect={selectDocument}
-          onRemove={removeFile}
+          onSelect={openDocument}
+          onRemove={removeDocument}
           onRefresh={refreshFile}
           onInstall={onInstall}
           onToggleCollapse={toggleSidebar}
@@ -128,8 +138,8 @@ function App() {
       )}
 
       <main className="content">
-        {activeFile ? (
-          <MarkdownView key={activeId} content={activeFile.content} />
+        {activeDocument ? (
+          <MarkdownView key={activeId} content={activeDocument.content} />
         ) : (
           <EmptyState onOpen={openFilePicker} onInstall={onInstall} />
         )}

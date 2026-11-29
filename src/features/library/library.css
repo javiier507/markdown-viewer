@@ -135,12 +135,19 @@
   }
 }
 
+.sidebar__lists {
+  flex: 1;
+  overflow-y: auto;
+}
+
 .file-list {
   list-style: none;
   margin: 0;
   padding: 8px;
-  overflow-y: auto;
-  flex: 1;
+}
+
+.file-list:empty {
+  padding: 0;
 }
 
 .file-item {
@@ -222,6 +229,12 @@
 .file-item--active .file-item__dots,
 .file-item:focus-within .file-item__dots {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .file-item__dots {
+    opacity: 1;
+  }
 }
 
 .file-item__dots:hover,

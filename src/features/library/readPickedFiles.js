@@ -8,6 +8,7 @@ export async function readPickedFiles(fileList, allocateId) {
   const results = await Promise.allSettled(
     picked.map(async (file) => ({
       id: allocateId(),
+      kind: 'file',
       name: file.name,
       key: makeFileKey(file),
       content: await file.text(),

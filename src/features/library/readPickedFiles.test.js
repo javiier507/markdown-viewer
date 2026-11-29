@@ -9,6 +9,7 @@ describe('readPickedFiles', () => {
 
     expect(await readPickedFiles([file], allocateId)).toEqual([{
       id: 7,
+      kind: 'file',
       name: 'hello.md',
       key: makeFileKey(file),
       content: '# Hello',
@@ -32,6 +33,7 @@ describe('readPickedFiles', () => {
 
     expect(await readPickedFiles([badFile, goodFile], () => ++id)).toEqual([{
       id: 2,
+      kind: 'file',
       name: 'good.md',
       key: makeFileKey(goodFile),
       content: 'good',

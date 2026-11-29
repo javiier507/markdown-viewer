@@ -10,7 +10,7 @@ export default function EmptyState({ onOpen, onInstall }) {
       </div>
       <h1 className="empty-state__title">Markdown Viewer</h1>
       <p className="empty-state__hint">
-        Open a Markdown file or drop it here to start reading. Install the app for offline access.
+        Open or drop a Markdown file. Paste Markdown with Ctrl/Cmd+V.
       </p>
       <button
         type="button"

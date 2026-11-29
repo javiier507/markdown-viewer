@@ -1,4 +1,4 @@
-import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
@@ -19,6 +19,14 @@ vi.mock('../platform/tauri/pickFilesFromDialog.js', async (importOriginal) => ({
 vi.mock('../features/reader/mermaid.js', () => ({
   renderDiagram: vi.fn().mockResolvedValue('<svg viewBox="0 0 400 200"><text>Diagram</text></svg>'),
 }))
+
+function pasteText(target, text = '') {
+  const event = createEvent.paste(target, {
+    clipboardData: { getData: (type) => type === 'text/plain' ? text : '<p>Rich text</p>' },
+  })
+  fireEvent(target, event)
+  return event
+}
 
 describe('App', () => {
   beforeEach(() => {
@@ -80,6 +88,78 @@ describe('App', () => {
     const { container } = render(<App />)
     expect(screen.getByRole('button', { name: 'Open File' })).toBeInTheDocument()
     expect(container.querySelector('.sidebar')).toBeNull()
+  })
+
+  it('opens independent numbered drafts from pasted text and lets readers remove them', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    render(<App />)
+    expect(screen.getByText(/Paste Markdown with Ctrl\/Cmd\+V/)).toBeInTheDocument()
+
+    expect(pasteText(document.body, '# First').defaultPrevented).toBe(true)
+    expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Files' })).queryByRole('listitem')).not.toBeInTheDocument()
+
+    pasteText(document.body, '# Second')
+    pasteText(document.body, '# Second')
+    const drafts = within(screen.getByRole('list', { name: 'Draft' }))
+    expect(drafts.getAllByRole('listitem')).toHaveLength(3)
+    expect(drafts.getByRole('button', { name: 'Draft 3' })).toHaveAttribute('aria-current', 'true')
+
+    await user.click(drafts.getByRole('button', { name: 'Draft 1' }))
+    expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument()
+    await user.click(drafts.getByRole('button', { name: 'Options for Draft 2' }))
+    expect(screen.queryByRole('menuitem', { name: 'Refresh file' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Remove draft' }))
+    expect(drafts.queryByRole('button', { name: 'Draft 2' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument()
+
+    await user.click(drafts.getByRole('button', { name: 'Options for Draft 1' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove draft' }))
+    expect(screen.getByRole('button', { name: 'Open File' })).toBeInTheDocument()
+    expect(drafts.getByRole('button', { name: 'Draft 3' })).toBeInTheDocument()
+
+    pasteText(document.body, '# Fourth')
+    expect(drafts.getByRole('button', { name: 'Draft 4' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+    expect(fireEvent.keyDown(window, { key: 'r', ctrlKey: true })).toBe(true)
+  })
+
+  it('accepts pastes while reading files and switches between the two sections', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    const { container } = render(<App />)
+    await user.upload(container.querySelector('input[type="file"]'), new File(['# Open file'], 'file.md'))
+
+    pasteText(screen.getByRole('heading', { name: 'Open file' }), '# Pasted draft')
+    expect(screen.getByRole('heading', { name: 'Pasted draft' })).toBeInTheDocument()
+    const files = within(screen.getByRole('list', { name: 'Files' }))
+    await user.click(files.getByRole('button', { name: 'file.md' }))
+    expect(screen.getByRole('heading', { name: 'Open file' })).toBeInTheDocument()
+    const drafts = within(screen.getByRole('list', { name: 'Draft' }))
+    await user.click(drafts.getByRole('button', { name: 'Draft 1' }))
+    expect(screen.getByRole('heading', { name: 'Pasted draft' })).toBeInTheDocument()
+  })
+
+  it('leaves empty, non-text, editable and already handled pastes alone', () => {
+    const { container } = render(<App />)
+    expect(pasteText(document.body, '  \n\t').defaultPrevented).toBe(false)
+    expect(pasteText(document.body).defaultPrevented).toBe(false)
+    expect(fireEvent.paste(document.body)).toBe(true)
+
+    const input = document.createElement('input')
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    const child = editable.appendChild(document.createElement('span'))
+    container.append(input, editable)
+    expect(pasteText(input, '# Input').defaultPrevented).toBe(false)
+    expect(pasteText(child, '# Editable').defaultPrevented).toBe(false)
+
+    const button = screen.getByRole('button', { name: 'Open File' })
+    button.addEventListener('paste', (event) => event.preventDefault(), { once: true })
+    expect(pasteText(button, '# Already handled').defaultPrevented).toBe(true)
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
   it('opens selected files and displays the selected document', async () => {

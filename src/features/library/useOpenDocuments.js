@@ -1,0 +1,119 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { readPickedFiles } from './readPickedFiles.js'
+import { makePathKey } from './fileKey.js'
+
+export function useOpenDocuments() {
+  const [documents, setDocuments] = useState([])
+  const [activeId, setActiveId] = useState(null)
+  const lastIdRef = useRef(0)
+  const lastDraftNumberRef = useRef(0)
+  // Keep pending updates visible to overlapping async reads before React commits.
+  const documentsRef = useRef(documents)
+
+  const activeDocument = useMemo(
+    () => documents.find((document) => document.id === activeId) ?? null,
+    [documents, activeId],
+  )
+
+  const replaceDocuments = useCallback((nextDocuments) => {
+    documentsRef.current = nextDocuments
+    setDocuments(nextDocuments)
+  }, [])
+
+  const getOpenFileKeys = () => new Map(
+    documentsRef.current
+      .filter((document) => document.kind === 'file')
+      .map((file) => [file.key, file.id]),
+  )
+
+  const addFiles = async (fileList) => {
+    const loaded = await readPickedFiles(fileList, () => ++lastIdRef.current)
+    if (loaded.length === 0) return false
+
+    const existingKeys = getOpenFileKeys()
+    const additions = []
+    let firstId = null
+    for (const file of loaded) {
+      const existingId = existingKeys.get(file.key)
+      if (existingId != null) {
+        if (firstId == null) firstId = existingId
+      } else {
+        additions.push(file)
+        existingKeys.set(file.key, file.id)
+        if (firstId == null) firstId = file.id
+      }
+    }
+
+    if (firstId != null) setActiveId(firstId)
+    if (additions.length > 0) {
+      replaceDocuments([...documentsRef.current, ...additions])
+    }
+    return firstId != null
+  }
+
+  const addFilesFromPaths = (payloads) => {
+    if (payloads.length === 0) return false
+    const existingKeys = getOpenFileKeys()
+    const additions = []
+    let firstId = null
+    for (const { path, name, content } of payloads) {
+      const key = makePathKey(path)
+      let id = existingKeys.get(key)
+      if (id == null) {
+        id = ++lastIdRef.current
+        additions.push({ id, kind: 'file', name, key, path, content })
+        existingKeys.set(key, id)
+      }
+      if (firstId == null) firstId = id
+    }
+    setActiveId(firstId)
+    if (additions.length > 0) {
+      replaceDocuments([...documentsRef.current, ...additions])
+    }
+    return true
+  }
+
+  const addFileFromPath = (payload) => addFilesFromPaths([payload])
+
+  const addDraft = useCallback((content) => {
+    if (!content.trim()) return false
+
+    const draft = {
+      id: ++lastIdRef.current,
+      kind: 'draft',
+      name: `Draft ${++lastDraftNumberRef.current}`,
+      content,
+    }
+    replaceDocuments([...documentsRef.current, draft])
+    setActiveId(draft.id)
+    return true
+  }, [replaceDocuments])
+
+  const removeDocument = (id) => {
+    replaceDocuments(documentsRef.current.filter((document) => document.id !== id))
+    setActiveId((prev) => (prev === id ? null : prev))
+  }
+
+  const selectDocument = (id) => setActiveId(id)
+
+  const updateFileContent = (id, content) => {
+    const current = documentsRef.current.find((document) => document.id === id)
+    if (current?.kind !== 'file' || current.content === content) return
+    replaceDocuments(documentsRef.current.map((document) =>
+      document.id === id ? { ...document, content } : document,
+    ))
+  }
+
+  return {
+    documents,
+    activeId,
+    activeDocument,
+    addFiles,
+    addFileFromPath,
+    addFilesFromPaths,
+    addDraft,
+    removeDocument,
+    selectDocument,
+    updateFileContent,
+  }
+}

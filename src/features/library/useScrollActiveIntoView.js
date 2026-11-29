@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 
-export function useScrollActiveIntoView(activeId) {
+export function useScrollActiveIntoView(activeId, isSidebarCollapsed) {
   const ref = useRef(null)
 
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest' })
-  }, [activeId])
+    if (!isSidebarCollapsed) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeId, isSidebarCollapsed])
 
   return ref
 }

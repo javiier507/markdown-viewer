@@ -6,18 +6,18 @@ import RefreshIcon from '../../shared/ui/icons/RefreshIcon.jsx'
 import { SHORTCUTS } from '../../shared/keyboard/shortcuts.js'
 import { useFloatingMenu } from './useFloatingMenu.js'
 
-export default function FileListItem({ file, isActive, itemRef, onSelect, onRemove, onRefresh }) {
+export default function DocumentListItem({ document: item, isActive, itemRef, onSelect, onRemove, onRefresh }) {
   const { isOpen, menuPos, triggerRef, menuRef, openMenu, closeMenu, handleMenuKeyDown } =
     useFloatingMenu()
 
   function handleRefresh() {
     closeMenu()
-    onRefresh(file.id)
+    onRefresh(item.id)
   }
 
   function handleRemove() {
     closeMenu()
-    onRemove(file.id)
+    onRemove(item.id)
   }
 
   return (
@@ -28,11 +28,12 @@ export default function FileListItem({ file, isActive, itemRef, onSelect, onRemo
       <button
         type="button"
         className="file-item__select"
-        onClick={() => onSelect(file.id)}
-        title={file.name}
+        onClick={() => onSelect(item.id)}
+        title={item.name}
+        aria-current={isActive ? 'true' : undefined}
       >
         <FileIcon />
-        <span className="file-item__name">{file.name}</span>
+        <span className="file-item__name">{item.name}</span>
       </button>
 
       <div className="file-item__menu-wrap">
@@ -41,7 +42,7 @@ export default function FileListItem({ file, isActive, itemRef, onSelect, onRemo
           type="button"
           className={`file-item__dots${isOpen ? ' file-item__dots--open' : ''}`}
           onClick={openMenu}
-          aria-label={`Options for ${file.name}`}
+          aria-label={`Options for ${item.name}`}
           aria-haspopup="menu"
           aria-expanded={isOpen}
         >
@@ -57,7 +58,7 @@ export default function FileListItem({ file, isActive, itemRef, onSelect, onRemo
           style={{ top: menuPos.top, left: menuPos.left }}
           onKeyDown={handleMenuKeyDown}
         >
-          {file.path && (
+          {item.kind === 'file' && item.path && (
             <li role="none">
               <button
                 type="button"
@@ -79,7 +80,7 @@ export default function FileListItem({ file, isActive, itemRef, onSelect, onRemo
               onClick={handleRemove}
             >
               <CloseIcon />
-              Remove file
+              {item.kind === 'draft' ? 'Remove draft' : 'Remove file'}
             </button>
           </li>
         </ul>,
