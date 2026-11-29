@@ -1,4 +1,4 @@
-import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
@@ -126,6 +126,84 @@ describe('App', () => {
     expect(fireEvent.keyDown(window, { key: 'r', ctrlKey: true })).toBe(true)
   })
 
+  it('renames an inactive draft with the keyboard and treats pasted titles as input', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    pasteText(document.body, '# First')
+    pasteText(document.body, '# Second')
+    const drafts = within(screen.getByRole('list', { name: 'Draft' }))
+
+    drafts.getByRole('button', { name: 'Options for Draft 1' }).focus()
+    await user.keyboard('{Enter}')
+    const rename = screen.getByRole('menuitem', { name: 'Rename draft' })
+    await waitFor(() => expect(rename).toHaveFocus())
+    await user.keyboard('{Enter}')
+    const title = drafts.getByRole('textbox', { name: 'Draft title' })
+    expect(title).toHaveFocus()
+    expect(title.selectionStart).toBe(0)
+    expect(title.selectionEnd).toBe('Draft 1'.length)
+
+    await user.paste('  Revisión técnica  ')
+    await user.keyboard('{Enter}')
+    expect(drafts.getByRole('button', { name: 'Options for Revisión técnica' })).toHaveFocus()
+    expect(drafts.getByRole('button', { name: 'Revisión técnica' })).toHaveAttribute('title', 'Revisión técnica')
+    expect(drafts.getAllByRole('listitem')).toHaveLength(2)
+    expect(drafts.getByRole('button', { name: 'Draft 2' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('heading', { name: 'Second' })).toBeInTheDocument()
+
+    await user.click(drafts.getByRole('button', { name: 'Revisión técnica' }))
+    expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument()
+    const readerHeading = screen.getByRole('heading', { name: 'First' })
+    await user.click(drafts.getByRole('button', { name: 'Options for Revisión técnica' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Rename draft' }))
+    await user.keyboard('Draft 2')
+    await user.click(drafts.getByRole('button', { name: 'Save' }))
+    const renamedRows = drafts.getAllByRole('button', { name: 'Draft 2' })
+    expect(renamedRows).toHaveLength(2)
+    expect(renamedRows[0]).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('heading', { name: 'First' })).toBe(readerHeading)
+
+    pasteText(document.body, '# Third')
+    expect(drafts.getByRole('button', { name: 'Draft 3' })).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('discards unsaved titles when cancelling, editing another draft or collapsing the sidebar', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    pasteText(document.body, '# First')
+    pasteText(document.body, '# Second')
+    const renameDraft = async (name) => {
+      await user.click(screen.getByRole('button', { name: `Options for ${name}` }))
+      await user.click(screen.getByRole('menuitem', { name: 'Rename draft' }))
+      return screen.getByRole('textbox', { name: 'Draft title' })
+    }
+
+    const firstTitle = await renameDraft('Draft 1')
+    await user.keyboard('   ')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.keyboard('{Enter}')
+    expect(firstTitle).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Options for Draft 1' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Draft 1' })).toBeInTheDocument()
+
+    await renameDraft('Draft 1')
+    await user.keyboard('Discard first')
+    const secondTitle = await renameDraft('Draft 2')
+    expect(secondTitle).toHaveValue('Draft 2')
+    expect(screen.getByRole('button', { name: 'Draft 1' })).toBeInTheDocument()
+    await user.keyboard('Discard second')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Options for Draft 2' })).toHaveFocus()
+
+    await renameDraft('Draft 2')
+    await user.keyboard('Discard on collapse')
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(screen.queryByRole('textbox', { name: 'Draft title' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Draft 2' })).toHaveAttribute('aria-current', 'true')
+  })
+
   it('accepts pastes while reading files and switches between the two sections', async () => {
     Element.prototype.scrollIntoView = vi.fn()
     const user = userEvent.setup()
@@ -135,6 +213,8 @@ describe('App', () => {
     pasteText(screen.getByRole('heading', { name: 'Open file' }), '# Pasted draft')
     expect(screen.getByRole('heading', { name: 'Pasted draft' })).toBeInTheDocument()
     const files = within(screen.getByRole('list', { name: 'Files' }))
+    await user.click(files.getByRole('button', { name: 'Options for file.md' }))
+    expect(screen.queryByRole('menuitem', { name: 'Rename draft' })).not.toBeInTheDocument()
     await user.click(files.getByRole('button', { name: 'file.md' }))
     expect(screen.getByRole('heading', { name: 'Open file' })).toBeInTheDocument()
     const drafts = within(screen.getByRole('list', { name: 'Draft' }))

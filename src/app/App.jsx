@@ -23,6 +23,7 @@ function App() {
     addFileFromPath,
     addFilesFromPaths,
     addDraft,
+    renameDraft,
     removeDocument,
     selectDocument,
     updateFileContent,
@@ -131,6 +132,7 @@ function App() {
           onAdd={openFilePicker}
           onSelect={openDocument}
           onRemove={removeDocument}
+          onRenameDraft={renameDraft}
           onRefresh={refreshFile}
           onInstall={onInstall}
           onToggleCollapse={toggleSidebar}

@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import DocumentListItem from './DocumentListItem.jsx'
 
-export default function DocumentList({ documents, labelledBy, activeId, activeItemRef, onSelect, onRemove, onRefresh }) {
+export default function DocumentList({ documents, labelledBy, activeId, activeItemRef, onSelect, onRemove, onRefresh, onRename }) {
+  const [editingId, setEditingId] = useState(null)
+
   return (
     <ul className="file-list" aria-labelledby={labelledBy}>
       {documents.map((document) => {
@@ -14,6 +17,9 @@ export default function DocumentList({ documents, labelledBy, activeId, activeIt
             onSelect={onSelect}
             onRemove={onRemove}
             onRefresh={onRefresh}
+            isEditing={editingId === document.id}
+            onEditChange={onRename && setEditingId}
+            onRename={onRename}
           />
         )
       })}

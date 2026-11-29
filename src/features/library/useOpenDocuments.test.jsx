@@ -62,7 +62,7 @@ describe('useOpenDocuments', () => {
     expect(result.current.documents).toHaveLength(1)
   })
 
-  it('keeps a draft created while a browser file is loading', async () => {
+  it('keeps a draft created and renamed while a browser file is loading', async () => {
     const { result } = renderHook(useOpenDocuments)
     let finishRead
     const file = {
@@ -77,6 +77,8 @@ describe('useOpenDocuments', () => {
 
     const draft = result.current.activeDocument
     expect(draft).toMatchObject({ kind: 'draft', name: 'Draft 1', content: '    indented code\n' })
+    act(() => result.current.renameDraft(draft.id, '  Code sample  '))
+    expect(result.current.activeDocument).toEqual({ ...draft, name: 'Code sample' })
 
     await act(async () => {
       finishRead('# From disk')
@@ -84,10 +86,26 @@ describe('useOpenDocuments', () => {
     })
 
     expect(result.current.documents).toEqual([
-      draft,
+      { ...draft, name: 'Code sample' },
       expect.objectContaining({ kind: 'file', name: 'slow.md' }),
     ])
     expect(result.current.activeDocument.name).toBe('slow.md')
+  })
+
+  it('ignores empty draft titles, unknown drafts and attempts to rename a file', () => {
+    const { result } = renderHook(useOpenDocuments)
+    act(() => {
+      result.current.addFileFromPath({ path: '/notes.md', name: 'notes.md', content: 'notes' })
+      result.current.addDraft('draft')
+    })
+    const unchanged = result.current.documents
+    const [file, draft] = unchanged
+    act(() => {
+      result.current.renameDraft(file.id, 'Document')
+      result.current.renameDraft(draft.id, '  \t ')
+      result.current.renameDraft(draft.id + 1, 'Missing')
+    })
+    expect(result.current.documents).toBe(unchanged)
   })
 
   it('activates the first picked file in a batch', async () => {

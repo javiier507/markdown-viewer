@@ -237,6 +237,52 @@
   text-overflow: ellipsis;
 }
 
+.file-item__rename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+}
+
+.file-item__rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.file-item__rename-action {
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border-color: var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg-sidebar);
+  color: var(--text-h);
+  font-size: 13.5px;
+}
+
+.file-item__rename-action:enabled:hover {
+  background: var(--bg-hover);
+}
+
+.file-item__rename-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.file-item__rename-input:focus,
+.file-item__rename-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* Three-dots menu */
 .file-item__menu-wrap {
   flex-shrink: 0;

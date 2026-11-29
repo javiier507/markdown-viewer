@@ -89,6 +89,16 @@ export function useOpenDocuments() {
     return true
   }, [replaceDocuments])
 
+  const renameDraft = (id, title) => {
+    const name = title.trim()
+    const draft = documentsRef.current.find((document) => document.id === id)
+    if (!name || draft?.kind !== 'draft' || draft.name === name) return
+
+    replaceDocuments(documentsRef.current.map((document) =>
+      document.id === id ? { ...document, name } : document,
+    ))
+  }
+
   const removeDocument = (id) => {
     replaceDocuments(documentsRef.current.filter((document) => document.id !== id))
     setActiveId((prev) => (prev === id ? null : prev))
@@ -112,6 +122,7 @@ export function useOpenDocuments() {
     addFileFromPath,
     addFilesFromPaths,
     addDraft,
+    renameDraft,
     removeDocument,
     selectDocument,
     updateFileContent,

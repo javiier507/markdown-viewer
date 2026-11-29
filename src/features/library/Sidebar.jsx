@@ -15,6 +15,7 @@ export default function Sidebar({
   onAdd,
   onSelect,
   onRemove,
+  onRenameDraft,
   onRefresh,
   onInstall,
   onToggleCollapse,
@@ -53,12 +54,14 @@ export default function Sidebar({
             <DraftHeading key={isCollapsed ? 'collapsed' : 'expanded'} />
           </header>
           <DocumentList
+            key={isCollapsed ? 'collapsed' : 'expanded'}
             documents={drafts}
             labelledBy="sidebar-drafts"
             activeId={activeId}
             activeItemRef={activeItemRef}
             onSelect={onSelect}
             onRemove={onRemove}
+            onRename={onRenameDraft}
           />
         </div>
       </div>
