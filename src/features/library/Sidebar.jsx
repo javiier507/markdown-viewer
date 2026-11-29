@@ -4,6 +4,7 @@ import PlusIcon from '../../shared/ui/icons/PlusIcon.jsx'
 import SidebarToggleIcon from '../../shared/ui/icons/SidebarToggleIcon.jsx'
 import { SHORTCUTS } from '../../shared/keyboard/shortcuts.js'
 import DocumentList from './DocumentList.jsx'
+import DraftHeading from './DraftHeading.jsx'
 
 export default function Sidebar({
   ref,
@@ -49,7 +50,7 @@ export default function Sidebar({
             onRefresh={onRefresh}
           />
           <header className="sidebar__header">
-            <h2 id="sidebar-drafts" className="sidebar__title">Draft</h2>
+            <DraftHeading key={isCollapsed ? 'collapsed' : 'expanded'} />
           </header>
           <DocumentList
             documents={drafts}

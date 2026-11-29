@@ -43,6 +43,41 @@
   color: var(--text-muted);
 }
 
+.sidebar__draft-help {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: help;
+}
+
+.sidebar__draft-help:hover {
+  color: var(--text-h);
+}
+
+.sidebar__draft-help:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.sidebar__draft-tooltip {
+  position: fixed;
+  z-index: 1000;
+  width: 220px;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-sidebar);
+  box-shadow: var(--shadow-md);
+  color: var(--text-h);
+  font-size: 13px;
+}
+
 .sidebar__add {
   display: inline-flex;
   align-items: center;
