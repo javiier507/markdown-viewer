@@ -1,0 +1,39 @@
+# Flatpak manifest for Markdown Viewer.
+# CI builds a Tauri .deb first, stages it next to this file as
+# markdown-viewer.deb, then runs flatpak-builder. Local testing can point
+# path: at a previously built .deb the same way.
+#
+# Runtime 48 matches the flatpak-github-actions gnome-48 image used in CI.
+# Bump together with the workflow container when moving to a newer GNOME runtime.
+id: com.penalba.markdownviewer
+runtime: org.gnome.Platform
+runtime-version: '48'
+sdk: org.gnome.Sdk
+command: markdown-viewer
+
+finish-args:
+  # Windowing / GPU
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=ipc
+  # Open local Markdown files chosen by the user and common document folders.
+  - --filesystem=home
+  - --filesystem=xdg-documents
+  - --filesystem=xdg-download
+  # Remote images referenced from Markdown still need network access.
+  - --share=network
+
+modules:
+  - name: markdown-viewer
+    buildsystem: simple
+    build-commands:
+      - bash install-from-deb.sh .
+    sources:
+      - type: file
+        path: com.penalba.markdownviewer.metainfo.xml
+      - type: file
+        path: install-from-deb.sh
+      # Staged by CI (or manually for local builds).
+      - type: file
+        path: markdown-viewer.deb
