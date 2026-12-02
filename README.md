@@ -83,18 +83,50 @@ bash scripts/install-tauri-rpm.sh
 
 The installation script prompts for your password through `sudo`.
 
-To build an AppImage on Linux, run:
+To build a Debian package or an AppImage on Linux, run:
 
 ```sh
+pnpm tauri:build:deb
 pnpm tauri:build:appimage
 ```
 
-This script sets `NO_STRIP=true` because the `strip` bundled with `linuxdeploy`
-cannot read the `.relr.dyn` sections in modern Fedora system libraries. Skipping
-stripping allows packaging to complete, but may increase the AppImage size.
-The environment variable syntax in this script is intended for Linux shells.
-The general `tauri:build` command still builds all configured bundle formats;
-on Fedora, use the dedicated scripts above to avoid the AppImage stripping error.
+`tauri:build:appimage` sets `NO_STRIP=true` because the `strip` bundled with
+`linuxdeploy` cannot read the `.relr.dyn` sections in modern Fedora system
+libraries. Skipping stripping allows packaging to complete, but may increase the
+AppImage size. The environment variable syntax in this script is intended for
+Linux shells. The general `tauri:build` command still builds all configured
+bundle formats; on Fedora, use the dedicated scripts above to avoid the AppImage
+stripping error.
+
+### CI desktop builds
+
+The [Desktop builds](.github/workflows/desktop-build.yml) workflow produces:
+
+| Artifact | Platform | Notes |
+| --- | --- | --- |
+| NSIS `.exe` and MSI | Windows x64 | Unsigned |
+| RPM | Linux x64 | Built on Ubuntu 22.04 for broader glibc compatibility |
+| DEB | Linux x64 | Also used as the Flatpak input |
+| AppImage | Linux x64 | Portable package (`NO_STRIP=true`) |
+| Raw binary | Linux x64 | `markdown-viewer-linux-x86_64` from the release build |
+| Flatpak `.flatpak` | Linux x64 | Bundled from the DEB via `packaging/flatpak/` |
+
+Run it from the Actions tab (**workflow_dispatch**), or push a version tag such
+as `v0.1.0`. Tag runs also open a **draft** GitHub Release with the artifacts
+attached. Windows builds are not code-signed; SmartScreen may warn on download.
+
+To rebuild the Flatpak locally after `pnpm tauri:build:deb`:
+
+```sh
+cp src-tauri/target/release/bundle/deb/*.deb packaging/flatpak/markdown-viewer.deb
+flatpak-builder --user --force-clean --repo=flatpak-repo flatpak-build \
+  packaging/flatpak/com.penalba.markdownviewer.yml
+flatpak build-bundle flatpak-repo markdown-viewer.flatpak com.penalba.markdownviewer
+```
+
+Flatpak needs host/document filesystem access for local Markdown files and network
+access for remote images. The manifest is intended for CI artifacts; a Flathub
+submission still needs a repository license, screenshots, and review.
 
 ## Refreshing files
 

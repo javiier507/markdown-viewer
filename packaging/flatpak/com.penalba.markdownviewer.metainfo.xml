@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for Flatpak packaging. Update project_license when a
+     repository license is chosen. Screenshots are required before a Flathub
+     submission; local/CI bundles do not need them. -->
+<component type="desktop-application">
+  <id>com.penalba.markdownviewer</id>
+  <launchable type="desktop-id">com.penalba.markdownviewer.desktop</launchable>
+  <name>Markdown Viewer</name>
+  <summary>Read local Markdown files with syntax highlighting</summary>
+  <developer id="com.penalba">
+    <name>penalba</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-Proprietary</project_license>
+  <url type="homepage">https://github.com/javiier507/markdown-viewer</url>
+  <url type="bugtracker">https://github.com/javiier507/markdown-viewer/issues</url>
+  <description>
+    <p>
+      Markdown Viewer is a focused reader for local Markdown files. Open multiple
+      documents, move between them from the sidebar, and read rendered content with
+      syntax highlighting, Mermaid diagrams, and automatic light/dark theme support.
+    </p>
+  </description>
+  <categories>
+    <category>Office</category>
+    <category>Viewer</category>
+    <category>TextTools</category>
+  </categories>
+  <keywords>
+    <keyword>markdown</keyword>
+    <keyword>md</keyword>
+    <keyword>reader</keyword>
+    <keyword>viewer</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <recommends>
+    <display_length compare="ge">360</display_length>
+  </recommends>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-02"/>
+  </releases>
+</component>

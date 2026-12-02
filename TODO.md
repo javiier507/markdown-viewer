@@ -23,4 +23,4 @@
 - [ ] show 3 categories in sidebar: files, folders, draft files.
 - [x] Add new skill for developing new features: how to fit new features (quality code), TDD, etc
 - [x] Add PWA support
-- [ ] Generate builds with Github Action
+- [x] Generate builds with Github Action
