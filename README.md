@@ -100,20 +100,37 @@ stripping error.
 
 ### CI desktop builds
 
-The [Desktop builds](.github/workflows/desktop-build.yml) workflow produces:
+Pull requests and pushes to `master` run [CI](.github/workflows/ci.yml)
+(`pnpm lint`, `pnpm test`, `pnpm build`, plus Rust `cargo fmt --check`,
+`cargo clippy --all-targets -- -D warnings`, and `cargo test --locked`).
+[PR title](.github/workflows/pr-title.yml) checks the pull request title with
+commitlint.
+
+[Release](.github/workflows/release.yml) runs on pushes to `master`.
+release-please opens a pull request that keeps `package.json`,
+`src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`
+on the same `0.x.x` version. Merging that pull request publishes a GitHub
+Release (not a draft) and tags it `markdown-viewer-vX.Y.Z`. Feature and fix
+commits stay below `1.0.0` (`bump-minor-pre-major` and
+`bump-patch-for-minor-pre-major`). The release workflow then calls
+[Desktop builds](.github/workflows/desktop-build.yml), which attaches every
+artifact to that published release:
 
 | Artifact | Platform | Notes |
 | --- | --- | --- |
 | NSIS `.exe` and MSI | Windows x64 | Unsigned |
-| RPM | Linux x64 | Built on Ubuntu 22.04 for broader glibc compatibility |
-| DEB | Linux x64 | Also used as the Flatpak input |
-| AppImage | Linux x64 | Portable package (`NO_STRIP=true`) |
-| Raw binary | Linux x64 | `markdown-viewer-linux-x86_64` from the release build |
+| DMG and zipped `.app` | macOS | Built on `macos-latest` |
+| RPM | Linux x64 | Built on Ubuntu 24.04 |
+| DEB | Linux x64 | Built on Ubuntu 24.04; also the Flatpak input |
+| `.tar.gz` | Linux x64 | Versioned archive of the release binary |
+| AppImage | Linux x64 | Built on Ubuntu 22.04 for older glibc (`NO_STRIP=true`) |
 | Flatpak `.flatpak` | Linux x64 | Bundled from the DEB via `packaging/flatpak/` |
+| `SHA256SUMS` | all | Checksums of every file attached to the release |
 
-Run it from the Actions tab (**workflow_dispatch**), or push a version tag such
-as `v0.1.0`. Tag runs also open a **draft** GitHub Release with the artifacts
-attached. Windows builds are not code-signed; SmartScreen may warn on download.
+Run Desktop builds from the Actions tab (**workflow_dispatch**). Set the tag
+input to upload the same files to an existing release; leave it empty to keep
+the artifacts on the workflow run only. Windows builds are not code-signed;
+SmartScreen may warn on download.
 
 To rebuild the Flatpak locally after `pnpm tauri:build:deb`:
 

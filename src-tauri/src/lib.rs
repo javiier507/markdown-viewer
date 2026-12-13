@@ -65,8 +65,8 @@ fn read_file_payload(path_str: &str) -> Result<OpenFilePayload, String> {
         .and_then(|n| n.to_str())
         .unwrap_or("untitled")
         .to_string();
-    let content = fs::read_to_string(path)
-        .map_err(|e| format!("failed to read '{}': {}", path_str, e))?;
+    let content =
+        fs::read_to_string(path).map_err(|e| format!("failed to read '{}': {}", path_str, e))?;
     Ok(OpenFilePayload {
         path: path_str.to_string(),
         name,
@@ -75,9 +75,7 @@ fn read_file_payload(path_str: &str) -> Result<OpenFilePayload, String> {
 }
 
 #[tauri::command]
-fn take_pending_file(
-    state: tauri::State<PendingFile>,
-) -> Result<Option<OpenFilePayload>, String> {
+fn take_pending_file(state: tauri::State<PendingFile>) -> Result<Option<OpenFilePayload>, String> {
     let path = match state
         .0
         .lock()
