@@ -1,26 +1,36 @@
 name: Desktop builds
 
-# Builds desktop installers for Windows and Linux.
-# - Windows: NSIS (.exe) and MSI
-# - Linux RPM (Fedora/RHEL)
-# - Linux AppImage + raw x86_64 binary
-# - Flatpak bundle (from the Debian package)
+# Actions → Desktop builds → Run workflow, or the Release workflow when
+# release-please publishes a GitHub Release. Every package is uploaded as a
+# workflow artifact. Leave the tag empty on a manual run. Set it to also attach
+# the same files, including SHA256SUMS, to that existing release (Release passes
+# the tag it just created).
 #
-# Triggers: manual runs, or pushing a version tag such as v0.1.0.
-# Tag pushes also create a draft GitHub Release with the artifacts.
-
+# Packages:
+# - Windows: NSIS (.exe) and MSI
+# - macOS: DMG and a zipped .app
+# - Linux: DEB, RPM, .tar.gz, AppImage, and Flatpak
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
+    inputs:
+      tag_name:
+        description: Existing release tag to upload artifacts to. Empty keeps them on this run only.
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      tag_name:
+        description: Release tag that should receive the artifacts.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-build-${{ github.ref }}-${{ inputs.tag_name || 'manual' }}
+  cancel-in-progress: false
 
 env:
   APP_NAME: markdown-viewer
@@ -31,13 +41,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.24.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: pnpm
@@ -46,7 +56,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust build
-        uses: swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
 
@@ -57,7 +67,7 @@ jobs:
         run: pnpm tauri build --bundles nsis,msi
 
       - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: |
@@ -67,28 +77,33 @@ jobs:
           retention-days: 14
 
   linux-rpm-deb:
-    name: Linux RPM + DEB
-    runs-on: ubuntu-22.04
+    name: Linux RPM + DEB + tar.gz
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
+            pkg-config \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
             xdg-utils \
-            rpm
+            rpm \
+            libssl-dev \
+            build-essential \
+            file \
+            libxdo-dev
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.24.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: pnpm
@@ -97,7 +112,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust build
-        uses: swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
 
@@ -107,15 +122,23 @@ jobs:
       - name: Build RPM and DEB
         run: pnpm tauri build --bundles rpm,deb
 
-      - name: Stage raw Linux binary
+      - name: Package Linux binary as tar.gz
         shell: bash
         run: |
-          mkdir -p dist-ci
-          cp "src-tauri/target/release/app" "dist-ci/${APP_NAME}-linux-x86_64"
-          chmod +x "dist-ci/${APP_NAME}-linux-x86_64"
+          set -euo pipefail
+          version="$(jq -r '.version' src-tauri/tauri.conf.json)"
+          name="${APP_NAME}-${version}-linux-x86_64"
+          if [[ ! -f src-tauri/target/release/app ]]; then
+            echo "Release binary src-tauri/target/release/app is missing" >&2
+            exit 1
+          fi
+          mkdir -p "dist/${name}"
+          cp src-tauri/target/release/app "dist/${name}/${APP_NAME}"
+          chmod +x "dist/${name}/${APP_NAME}"
+          tar -C dist -czf "dist/${name}.tar.gz" "${name}"
 
       - name: Upload RPM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-rpm-x64
           path: src-tauri/target/release/bundle/rpm/*.rpm
@@ -123,44 +146,51 @@ jobs:
           retention-days: 14
 
       - name: Upload DEB
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-deb-x64
           path: src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload Linux binary
-        uses: actions/upload-artifact@v4
+      - name: Upload Linux tarball
+        uses: actions/upload-artifact@v7
         with:
-          name: linux-binary-x64
-          path: dist-ci/${{ env.APP_NAME }}-linux-x86_64
+          name: linux-tarball-x64
+          path: dist/*.tar.gz
           if-no-files-found: error
           retention-days: 14
 
   linux-appimage:
     name: Linux AppImage
-    runs-on: ubuntu-24.04
+    # Ubuntu 22.04 links the AppImage against an older glibc so it still runs
+    # on distributions older than Ubuntu 24.04.
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
+            pkg-config \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
             xdg-utils \
-            libfuse2
+            libfuse2 \
+            libssl-dev \
+            build-essential \
+            file \
+            libxdo-dev
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.24.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: pnpm
@@ -169,7 +199,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust build
-        uses: swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
           key: appimage
@@ -177,34 +207,97 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      # Same workaround as scripts / package.json: linuxdeploy strip cannot read
-      # .relr.dyn on newer distros. Skip stripping for a reliable AppImage.
+      # linuxdeploy's strip cannot read .relr.dyn sections in newer system
+      # libraries. Skip stripping so packaging can finish.
       - name: Build AppImage
         run: pnpm tauri:build:appimage
         env:
           NO_STRIP: 'true'
 
       - name: Upload AppImage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-appimage-x64
           path: src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 14
 
+  macos:
+    name: macOS (DMG + app)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build macOS bundles
+        run: pnpm tauri build --bundles dmg,app
+
+      - name: Stage DMG and zipped .app
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq -r '.version' src-tauri/tauri.conf.json)"
+          case "$(uname -m)" in
+            arm64) arch_name=aarch64 ;;
+            x86_64) arch_name=x86_64 ;;
+            *) arch_name="$(uname -m)" ;;
+          esac
+          app_dir="$(find src-tauri/target/release/bundle/macos -name '*.app' -type d -print -quit)"
+          if [[ -z "${app_dir}" ]]; then
+            echo "macOS .app bundle not found" >&2
+            exit 1
+          fi
+          name="${APP_NAME}-${version}-macos-${arch_name}"
+          mkdir -p dist
+          # ditto keeps the bundle layout Finder expects.
+          ditto -c -k --keepParent "${app_dir}" "dist/${name}.app.zip"
+          cp src-tauri/target/release/bundle/dmg/*.dmg dist/
+          ls -lh dist
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
   flatpak:
     name: Flatpak
     needs: linux-rpm-deb
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
       options: --privileged
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download DEB artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-deb-x64
           path: packaging/flatpak
@@ -234,56 +327,94 @@ jobs:
         with:
           bundle: markdown-viewer.flatpak
           manifest-path: packaging/flatpak/com.penalba.markdownviewer.yml
-          cache-key: flatpak-builder-${{ github.sha }}
+          cache-key: flatpak-builder-gnome-48-${{ runner.arch }}
           upload-artifact: false
 
       - name: Upload Flatpak
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-flatpak-x64
           path: markdown-viewer.flatpak
           if-no-files-found: error
           retention-days: 14
 
-  release:
-    name: Draft GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+  upload-release:
+    name: Attach artifacts to GitHub Release
     needs:
       - windows
       - linux-rpm-deb
       - linux-appimage
+      - macos
       - flatpak
-    runs-on: ubuntu-latest
+    # `always()` so the result checks run after a failed build. The job still
+    # does nothing useful unless every package succeeded.
+    if: ${{ always() && needs.windows.result == 'success' && needs.linux-rpm-deb.result == 'success' && needs.linux-appimage.result == 'success' && needs.macos.result == 'success' && needs.flatpak.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
 
-      - name: Flatten artifacts for the release
+      - name: Flatten artifacts and write SHA256SUMS
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p upload
-          find release-assets -type f -print0 | while IFS= read -r -d '' file; do
+          find release-assets -type f -print0 | sort -z | while IFS= read -r -d '' file; do
             base="$(basename "$file")"
-            # Avoid collisions if two artifacts share a filename.
-            if [[ -e "upload/$base" ]]; then
+            dest="upload/${base}"
+            if [[ -e "${dest}" ]]; then
               dir="$(basename "$(dirname "$file")")"
-              cp "$file" "upload/${dir}-${base}"
-            else
-              cp "$file" "upload/$base"
+              dest="upload/${dir}-${base}"
             fi
+            cp "$file" "${dest}"
           done
+          if ! find upload -type f -print -quit | grep -q .; then
+            echo "Build produced no files." >&2
+            exit 1
+          fi
+          (
+            cd upload
+            mapfile -t names < <(find . -type f -printf '%P\n' | LC_ALL=C sort)
+            if ((${#names[@]} == 0)); then
+              echo "No files to checksum." >&2
+              exit 1
+            fi
+            tmp="$(mktemp)"
+            sha256sum -- "${names[@]}" > "${tmp}"
+            mv "${tmp}" SHA256SUMS
+          )
+          if [[ ! -s upload/SHA256SUMS ]]; then
+            echo "SHA256SUMS is empty." >&2
+            exit 1
+          fi
           ls -lh upload
 
-      - name: Create draft release
-        uses: softprops/action-gh-release@v2
+      - name: Upload SHA256SUMS artifact
+        uses: actions/upload-artifact@v7
         with:
-          draft: true
-          generate_release_notes: true
-          files: upload/*
+          name: SHA256SUMS
+          path: upload/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload artifacts to the release
+        if: ${{ inputs.tag_name }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(upload/*)
+          if (( ${#files[@]} == 0 )); then
+            echo "No files to upload." >&2
+            exit 1
+          fi
+          gh release upload "$TAG_NAME" "${files[@]}" --clobber
