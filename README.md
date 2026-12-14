@@ -166,6 +166,21 @@ Browser files cannot be refreshed with the keyboard shortcut, so in the web app
 reopen the file or folder instead. In the web app, Ctrl/Cmd+R keeps the browser's normal
 behavior and reloads the page. Open documents must be reopened after reloading.
 
+## Zoom
+
+The desktop app zooms the whole window, the same way a browser zooms a page.
+Zoom in with **Ctrl+=**, **Ctrl++**, **Ctrl+Shift+=**, or numpad **+**. Zoom out
+with **Ctrl+-** or numpad **-**. Return to 100% with **Ctrl+0**. On macOS, use
+**Cmd** instead of **Ctrl**. Hold **Ctrl** or **Cmd** and scroll the mouse wheel
+to zoom as well.
+
+Levels run from 50% to 300%: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200,
+250, and 300. The current percentage appears briefly at the bottom of the
+window. The desktop app remembers the level and restores it the next time it
+opens.
+
+The web app keeps the browser's own zoom shortcuts.
+
 ## External links
 
 HTTP and HTTPS links in Markdown open in a new browser tab in the web app and
