@@ -19,8 +19,8 @@
 - [ ] Save in browser storage: local o session storage, etc
 - [x] Render mermaid
 - [x] Add draft: Empty markdown files
-- [ ] Open folder and diplay it in sidebar.
-- [ ] show 3 categories in sidebar: files, folders, draft files.
+- [x] Open folders and display them in the sidebar.
+- [x] Show files, drafts, and folders in the sidebar.
 - [x] Add new skill for developing new features: how to fit new features (quality code), TDD, etc
 - [x] Add PWA support
 - [x] Generate builds with Github Action

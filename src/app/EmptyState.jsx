@@ -2,7 +2,7 @@ import DocIcon from '../shared/ui/icons/DocIcon.jsx'
 import GitHubIcon from '../shared/ui/icons/GitHubIcon.jsx'
 import InstallIcon from '../shared/ui/icons/InstallIcon.jsx'
 
-export default function EmptyState({ onOpen, onInstall }) {
+export default function EmptyState({ onOpen, onOpenFolder, folderError, onInstall }) {
   return (
     <div className="empty-state">
       <div className="empty-state__icon" aria-hidden="true">
@@ -12,13 +12,17 @@ export default function EmptyState({ onOpen, onInstall }) {
       <p className="empty-state__hint">
         Open or drop a Markdown file. Paste Markdown with Ctrl/Cmd+V.
       </p>
-      <button
-        type="button"
-        className="btn btn--primary"
-        onClick={onOpen}
-      >
-        Open File
-      </button>
+      <div className="empty-state__actions">
+        <button type="button" className="btn btn--primary" onClick={onOpen}>
+          Open File
+        </button>
+        {onOpenFolder && (
+          <button type="button" className="btn btn--secondary" onClick={onOpenFolder}>
+            Open Folder
+          </button>
+        )}
+      </div>
+      {folderError && <p className="empty-state__error" role="alert">{folderError}</p>}
       <div className="empty-state__taglines">
         <p className="empty-state__tagline">
           Free · Open Source · Offline · No tracking

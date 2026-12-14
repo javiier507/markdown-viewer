@@ -237,6 +237,40 @@
   text-overflow: ellipsis;
 }
 
+.folder-list__children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.folder-list__row {
+  gap: 6px;
+  padding-inline-start: calc(8px + min(var(--folder-depth) * 14px, 98px));
+}
+
+.folder-list__row--file {
+  padding-inline-start: calc(26px + min(var(--folder-depth) * 14px, 98px));
+}
+
+.folder-list__chevron {
+  display: flex;
+}
+
+.folder-list__row[aria-expanded='true'] .folder-list__chevron {
+  transform: rotate(90deg);
+}
+
+.folder-list__status {
+  margin: 4px 8px 8px 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.folder-list__status--error {
+  color: var(--danger);
+}
+
 .file-item__rename {
   display: flex;
   align-items: center;

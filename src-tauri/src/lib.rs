@@ -6,6 +6,8 @@ use std::sync::Mutex;
 use tauri::Emitter;
 use tauri::Manager;
 
+mod folders;
+
 #[cfg(target_os = "linux")]
 mod linux_theme {
     use gio::prelude::*;
@@ -97,15 +99,12 @@ fn read_file(path: String) -> Result<OpenFilePayload, String> {
 fn read_dropped_files(paths: Vec<String>) -> Vec<OpenFilePayload> {
     let mut files = Vec::new();
     for path in paths {
-        let supported = Path::new(&path)
+        let file_path = Path::new(&path);
+        let is_text = file_path
             .extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| {
-                ["md", "markdown", "mdx", "txt"]
-                    .iter()
-                    .any(|allowed| extension.eq_ignore_ascii_case(allowed))
-            });
-        if !supported {
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("txt"));
+        if !folders::is_markdown_file(file_path) && !is_text {
             continue;
         }
         match read_file_payload(&path) {
@@ -142,10 +141,13 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(PendingFile::default())
+        .manage(folders::OpenFolders::default())
         .invoke_handler(tauri::generate_handler![
             take_pending_file,
             read_dropped_files,
-            read_file
+            read_file,
+            folders::pick_folder,
+            folders::list_folder
         ])
         .setup(|app| {
             #[cfg(target_os = "linux")]

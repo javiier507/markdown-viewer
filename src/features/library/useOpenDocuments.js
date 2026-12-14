@@ -5,8 +5,10 @@ import { makePathKey } from './fileKey.js'
 export function useOpenDocuments() {
   const [documents, setDocuments] = useState([])
   const [activeId, setActiveId] = useState(null)
+  const [folders, setFolders] = useState([])
   const lastIdRef = useRef(0)
   const lastDraftNumberRef = useRef(0)
+  const pendingFolderFile = useRef(null)
   // Keep pending updates visible to overlapping async reads before React commits.
   const documentsRef = useRef(documents)
 
@@ -19,6 +21,11 @@ export function useOpenDocuments() {
     documentsRef.current = nextDocuments
     setDocuments(nextDocuments)
   }, [])
+
+  const selectDocument = (id) => {
+    pendingFolderFile.current = null
+    setActiveId(id)
+  }
 
   const getOpenFileKeys = () => new Map(
     documentsRef.current
@@ -44,7 +51,7 @@ export function useOpenDocuments() {
       }
     }
 
-    if (firstId != null) setActiveId(firstId)
+    if (firstId != null) selectDocument(firstId)
     if (additions.length > 0) {
       replaceDocuments([...documentsRef.current, ...additions])
     }
@@ -66,7 +73,7 @@ export function useOpenDocuments() {
       }
       if (firstId == null) firstId = id
     }
-    setActiveId(firstId)
+    selectDocument(firstId)
     if (additions.length > 0) {
       replaceDocuments([...documentsRef.current, ...additions])
     }
@@ -75,7 +82,47 @@ export function useOpenDocuments() {
 
   const addFileFromPath = (payload) => addFilesFromPaths([payload])
 
-  const addDraft = useCallback((content) => {
+  const addFolder = (folder) => {
+    const id = ++lastIdRef.current
+    setFolders((current) => {
+      if (folder.path && current.some((item) => item.path === folder.path)) return current
+      return [...current, { ...folder, id }]
+    })
+  }
+
+  const removeFolder = (folderId) => {
+    if (pendingFolderFile.current?.folderId === folderId) pendingFolderFile.current = null
+    setFolders((current) => current.filter((folder) => folder.id !== folderId))
+    const file = documentsRef.current.find((document) => document.folderId === folderId)
+    if (file) removeDocument(file.id)
+  }
+
+  const openFolderFile = async (folderId, entry) => {
+    const currentFile = documentsRef.current.find((document) => document.kind === 'folder-file')
+    if (currentFile?.folderId === folderId && currentFile.entry === entry) {
+      selectDocument(currentFile.id)
+      return true
+    }
+
+    const request = { folderId }
+    pendingFolderFile.current = request
+    let content
+    try {
+      content = await entry.read()
+    } catch (error) {
+      if (pendingFolderFile.current !== request) return false
+      pendingFolderFile.current = null
+      throw error
+    }
+    if (pendingFolderFile.current !== request) return false
+
+    const file = { id: ++lastIdRef.current, kind: 'folder-file', folderId, entry, name: entry.name, path: entry.path, content }
+    replaceDocuments([...documentsRef.current.filter((document) => document.kind !== 'folder-file'), file])
+    selectDocument(file.id)
+    return true
+  }
+
+  const addDraft = (content) => {
     if (!content.trim()) return false
 
     const draft = {
@@ -85,9 +132,9 @@ export function useOpenDocuments() {
       content,
     }
     replaceDocuments([...documentsRef.current, draft])
-    setActiveId(draft.id)
+    selectDocument(draft.id)
     return true
-  }, [replaceDocuments])
+  }
 
   const renameDraft = (id, title) => {
     const name = title.trim()
@@ -104,11 +151,9 @@ export function useOpenDocuments() {
     setActiveId((prev) => (prev === id ? null : prev))
   }
 
-  const selectDocument = (id) => setActiveId(id)
-
   const updateFileContent = (id, content) => {
     const current = documentsRef.current.find((document) => document.id === id)
-    if (current?.kind !== 'file' || current.content === content) return
+    if (!current || current.kind === 'draft' || current.content === content) return
     replaceDocuments(documentsRef.current.map((document) =>
       document.id === id ? { ...document, content } : document,
     ))
@@ -121,6 +166,10 @@ export function useOpenDocuments() {
     addFiles,
     addFileFromPath,
     addFilesFromPaths,
+    folders,
+    addFolder,
+    removeFolder,
+    openFolderFile,
     addDraft,
     renameDraft,
     removeDocument,

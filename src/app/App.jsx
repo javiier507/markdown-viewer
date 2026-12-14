@@ -6,6 +6,8 @@ import { useTauriOpenFile } from '../platform/tauri/useTauriOpenFile.js'
 import { useTauriFileDrop } from '../platform/tauri/useTauriFileDrop.js'
 import { readFileFromPath } from '../platform/tauri/readFileFromPath.js'
 import { isTauri, pickFilesFromDialog } from '../platform/tauri/pickFilesFromDialog.js'
+import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
+import { folderFromFiles, pickBrowserFolder } from '../platform/web/pickFolder.js'
 import { useInstallPrompt } from '../platform/web/useInstallPrompt.js'
 import { useFileDrop } from '../features/library/useFileDrop.js'
 import HiddenFileInput from '../features/library/HiddenFileInput.jsx'
@@ -22,6 +24,10 @@ function App() {
     addFiles,
     addFileFromPath,
     addFilesFromPaths,
+    folders,
+    addFolder,
+    removeFolder,
+    openFolderFile,
     addDraft,
     renameDraft,
     removeDocument,
@@ -29,6 +35,8 @@ function App() {
     updateFileContent,
   } = useOpenDocuments()
   const fileInputRef = useRef(null)
+  const folderInputRef = useRef(null)
+  const [folderError, setFolderError] = useState('')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const activeItemRef = useScrollActiveIntoView(activeId, isSidebarCollapsed)
   const sidebarRef = useRef(null)
@@ -70,7 +78,38 @@ function App() {
     const payloads = await pickFilesFromDialog()
     if (payloads.length > 0) openFilesFromPaths(payloads)
   }
-  const hasDocuments = documents.length > 0
+  function showFolder(folder) {
+    if (!folder) return
+    addFolder(folder)
+    setIsSidebarCollapsed(false)
+  }
+
+  async function openFolderPicker() {
+    setFolderError('')
+    try {
+      if (isTauri()) showFolder(await pickFolderFromDialog())
+      else if (typeof window.showDirectoryPicker === 'function') showFolder(await pickBrowserFolder())
+      else if ('webkitdirectory' in folderInputRef.current) folderInputRef.current.click()
+      else setFolderError('This browser does not support opening folders.')
+    } catch (error) {
+      if (error?.name !== 'AbortError') setFolderError('Could not open the folder.')
+    }
+  }
+
+  function openPickedFolder(event) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (files.length === 0) return
+    const folder = folderFromFiles(files)
+    if (folder) showFolder(folder)
+    else setFolderError('Could not open the folder.')
+  }
+
+  async function selectFolderFile(folderId, entry) {
+    if (await openFolderFile(folderId, entry)) collapseSidebarOnCompactScreen()
+  }
+
+  const hasLibrary = documents.length > 0 || folders.length > 0
   const toggleSidebar = useCallback(() => {
     setIsSidebarCollapsed((isCollapsed) => !isCollapsed)
   }, [])
@@ -102,7 +141,7 @@ function App() {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (!hasDocuments || event.defaultPrevented || event.repeat || event.isComposing) return
+      if (!hasLibrary || event.defaultPrevented || event.repeat || event.isComposing) return
       const isToggleSidebar = matchesShortcut(event, SHORTCUTS.toggleSidebar)
       const isRefreshFile = matchesShortcut(event, SHORTCUTS.refreshFile)
       if (!isToggleSidebar && !isRefreshFile) return
@@ -116,20 +155,27 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [hasDocuments, activeId, activeDocument?.path, toggleSidebar])
+  }, [hasLibrary, activeId, activeDocument?.path, toggleSidebar])
 
   return (
-    <div className={`app ${hasDocuments ? '' : 'app--empty'}`} {...dropHandlers}>
+    <div className={`app ${hasLibrary ? '' : 'app--empty'}`} {...dropHandlers}>
       <HiddenFileInput ref={fileInputRef} onFilesSelected={openFiles} />
+      <input ref={folderInputRef} type="file" webkitdirectory="" onChange={openPickedFolder} hidden />
 
-      {hasDocuments && (
+      {hasLibrary && (
         <Sidebar
           ref={sidebarRef}
           documents={documents}
+          folders={folders}
           activeId={activeId}
+          activeDocument={activeDocument}
           activeItemRef={activeItemRef}
           isCollapsed={isSidebarCollapsed}
           onAdd={openFilePicker}
+          onAddFolder={openFolderPicker}
+          onOpenFolderFile={selectFolderFile}
+          onCloseFolder={removeFolder}
+          folderError={folderError}
           onSelect={openDocument}
           onRemove={removeDocument}
           onRenameDraft={renameDraft}
@@ -142,8 +188,15 @@ function App() {
       <main className="content">
         {activeDocument ? (
           <MarkdownView key={activeId} content={activeDocument.content} />
+        ) : folders.length > 0 ? (
+          <div className="empty-state">Select a Markdown file in the sidebar.</div>
         ) : (
-          <EmptyState onOpen={openFilePicker} onInstall={onInstall} />
+          <EmptyState
+            onOpen={openFilePicker}
+            onOpenFolder={hasLibrary ? undefined : openFolderPicker}
+            folderError={hasLibrary ? undefined : folderError}
+            onInstall={onInstall}
+          />
         )}
       </main>
       {(isDragging || nativeDragging) && (

@@ -1,3 +1,3 @@
-const supportedExtension = /\.(md|markdown|mdx|txt)$/i
+export const isMarkdownFile = (name) => /\.(md|markdown|mdx)$/i.test(name)
 
-export const isSupportedFile = (name) => supportedExtension.test(name)
+export const isSupportedFile = (name) => isMarkdownFile(name) || /\.txt$/i.test(name)

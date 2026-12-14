@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 import { readFileFromPath } from '../platform/tauri/readFileFromPath.js'
 import { pickFilesFromDialog } from '../platform/tauri/pickFilesFromDialog.js'
+import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
 
 const tauri = vi.hoisted(() => ({ openFile: null }))
 vi.mock('../platform/tauri/useTauriOpenFile.js', () => ({
@@ -15,6 +16,7 @@ vi.mock('../platform/tauri/pickFilesFromDialog.js', async (importOriginal) => ({
   ...(await importOriginal()),
   pickFilesFromDialog: vi.fn(),
 }))
+vi.mock('../platform/tauri/pickFolderFromDialog.js', () => ({ pickFolderFromDialog: vi.fn() }))
 
 vi.mock('../features/reader/mermaid.js', () => ({
   renderDiagram: vi.fn().mockResolvedValue('<svg viewBox="0 0 400 200"><text>Diagram</text></svg>'),
@@ -88,6 +90,83 @@ describe('App', () => {
     const { container } = render(<App />)
     expect(screen.getByRole('button', { name: 'Open File' })).toBeInTheDocument()
     expect(container.querySelector('.sidebar')).toBeNull()
+  })
+
+  it('browses a directory selection and keeps same-named Markdown files distinct', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<App />)
+    const folderInput = container.querySelector('input[webkitdirectory]')
+    Object.defineProperty(folderInput, 'webkitdirectory', { value: true })
+    const openPicker = vi.spyOn(folderInput, 'click')
+    const makeEntry = (name, path, content) => {
+      const file = new File([content], name, { lastModified: 1 })
+      Object.defineProperty(file, 'webkitRelativePath', { value: path })
+      return file
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    fireEvent.change(folderInput, { target: { files: [
+      makeEntry('Intro.MD', 'Notes/Intro.MD', '# Intro'),
+      makeEntry('Intro.MD', 'Notes/Guides/Intro.MD', '# Guide'),
+      makeEntry('photo.png', 'Notes/Guides/photo.png', 'image'),
+    ] } })
+
+    const folders = within(screen.getByRole('list', { name: 'Folders' }))
+    const root = folders.getByRole('button', { name: 'Notes' })
+    expect(root).toHaveAttribute('aria-expanded', 'true')
+    expect(folders.getAllByRole('button', { name: 'Intro.MD' })).toHaveLength(1)
+    await user.click(folders.getByRole('button', { name: 'Intro.MD' }))
+    expect(await screen.findByRole('heading', { name: 'Intro' })).toBeInTheDocument()
+
+    const guides = folders.getByRole('button', { name: 'Guides' })
+    guides.focus()
+    await user.keyboard('{Enter}')
+    const nested = within(guides.closest('li'))
+    await user.click(nested.getByRole('button', { name: 'Intro.MD' }))
+    expect(await screen.findByRole('heading', { name: 'Guide' })).toBeInTheDocument()
+    expect(nested.getByRole('button', { name: 'Intro.MD' })).toHaveAttribute('aria-current', 'true')
+    expect(nested.queryByText('photo.png')).toBeNull()
+    expect(within(screen.getByRole('list', { name: 'Files' })).queryByRole('listitem')).toBeNull()
+
+    await user.click(folders.getByRole('button', { name: 'Close folder Notes' }))
+    expect(screen.queryByRole('heading', { name: 'Guide' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open Folder' })).toBeInTheDocument()
+  })
+
+  it('loads native subfolders on expansion and refreshes a selected Markdown file', async () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    const read = vi.fn().mockResolvedValue('# Native file')
+    const loadEntries = vi.fn().mockResolvedValue([
+      { kind: 'file', name: 'Start.md', path: 'C:\\Notes\\Guide\\Start.md', read },
+    ])
+    pickFolderFromDialog.mockResolvedValue({
+      name: 'Notes',
+      path: 'C:\\Notes',
+      entries: [
+        { kind: 'folder', name: 'Guide', loadEntries },
+        { kind: 'folder', name: 'Empty', loadEntries: vi.fn().mockResolvedValue([]) },
+      ],
+    })
+
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+    const guide = await screen.findByRole('button', { name: 'Guide' })
+    expect(loadEntries).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Empty' }))
+    expect(await screen.findByText('No Markdown files or subfolders.')).toBeVisible()
+    await user.click(guide)
+    const file = await screen.findByRole('button', { name: 'Start.md' })
+    expect(loadEntries).toHaveBeenCalledOnce()
+    expect(read).not.toHaveBeenCalled()
+    await user.click(file)
+    expect(await screen.findByRole('heading', { name: 'Native file' })).toBeInTheDocument()
+
+    readFileFromPath.mockResolvedValueOnce({ content: '# Updated native file' })
+    fireEvent.keyDown(window, { key: 'r', ctrlKey: true })
+    expect(await screen.findByRole('heading', { name: 'Updated native file' })).toBeInTheDocument()
+    expect(readFileFromPath).toHaveBeenCalledWith('C:\\Notes\\Guide\\Start.md')
   })
 
   it('opens independent numbered drafts from pasted text and lets readers remove them', async () => {

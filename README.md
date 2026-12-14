@@ -145,6 +145,15 @@ Flatpak needs host/document filesystem access for local Markdown files and netwo
 access for remote images. The manifest is intended for CI artifacts; a Flathub
 submission still needs a repository license, screenshots, and review.
 
+## Browsing folders
+
+Choose **Open Folder** on the welcome screen or in the sidebar's **Folders**
+section. Expand subfolders and select a `.md`, `.markdown`, or `.mdx` file to
+read it. You can open multiple folders and close each from its sidebar row.
+
+Folder selections last for the current session. Browsers that use the
+file-based directory picker can only show folders that contain files.
+
 ## Refreshing files
 
 In the desktop app, press **Ctrl/Cmd+R** to reread the active document from disk
@@ -152,8 +161,9 @@ after it changes outside Markdown Viewer, or choose **Refresh file** from a
 file's options menu in the sidebar. The document stays open and keeps its reading
 position. This works for every file opened in the desktop app: with **Open File**
 or **+** (which use the native file dialog), by dropping it on the window, or
-from the system. Browser files cannot be reread after they change, so in the web app
-reopen the file instead. In the web app, Ctrl/Cmd+R keeps the browser's normal
+from the system. For Markdown files opened from a folder, use **Ctrl/Cmd+R**.
+Browser files cannot be refreshed with the keyboard shortcut, so in the web app
+reopen the file or folder instead. In the web app, Ctrl/Cmd+R keeps the browser's normal
 behavior and reloads the page. Open documents must be reopened after reloading.
 
 ## External links

@@ -5,14 +5,21 @@ import SidebarToggleIcon from '../../shared/ui/icons/SidebarToggleIcon.jsx'
 import { SHORTCUTS } from '../../shared/keyboard/shortcuts.js'
 import DocumentList from './DocumentList.jsx'
 import DraftHeading from './DraftHeading.jsx'
+import FolderList from './FolderList.jsx'
 
 export default function Sidebar({
   ref,
   documents,
+  folders = [],
   activeId,
+  activeDocument,
   activeItemRef,
   isCollapsed,
   onAdd,
+  onAddFolder,
+  onOpenFolderFile,
+  onCloseFolder,
+  folderError,
   onSelect,
   onRemove,
   onRenameDraft,
@@ -62,6 +69,28 @@ export default function Sidebar({
             onSelect={onSelect}
             onRemove={onRemove}
             onRename={onRenameDraft}
+          />
+          <header className="sidebar__header">
+            <h2 id="sidebar-folders" className="sidebar__title">Folders</h2>
+            {onAddFolder && (
+              <button
+                type="button"
+                className="sidebar__add"
+                onClick={onAddFolder}
+                aria-label="Open Folder"
+                title="Open Folder"
+              >
+                <PlusIcon />
+              </button>
+            )}
+          </header>
+          {folderError && <p className="folder-list__status folder-list__status--error" role="alert">{folderError}</p>}
+          <FolderList
+            folders={folders}
+            activeDocument={activeDocument}
+            activeItemRef={activeItemRef}
+            onOpen={onOpenFolderFile}
+            onClose={onCloseFolder}
           />
         </div>
       </div>
