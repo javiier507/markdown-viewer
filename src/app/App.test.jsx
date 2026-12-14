@@ -5,6 +5,7 @@ import App from './App.jsx'
 import { readFileFromPath } from '../platform/tauri/readFileFromPath.js'
 import { pickFilesFromDialog } from '../platform/tauri/pickFilesFromDialog.js'
 import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
+import { writeText as writeNativeClipboardText } from '@tauri-apps/plugin-clipboard-manager'
 
 const tauri = vi.hoisted(() => ({ openFile: null }))
 vi.mock('../platform/tauri/useTauriOpenFile.js', () => ({
@@ -17,6 +18,7 @@ vi.mock('../platform/tauri/pickFilesFromDialog.js', async (importOriginal) => ({
   pickFilesFromDialog: vi.fn(),
 }))
 vi.mock('../platform/tauri/pickFolderFromDialog.js', () => ({ pickFolderFromDialog: vi.fn() }))
+vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeText: vi.fn() }))
 
 vi.mock('../features/reader/mermaid.js', () => ({
   renderDiagram: vi.fn().mockResolvedValue('<svg viewBox="0 0 400 200"><text>Diagram</text></svg>'),
@@ -94,6 +96,7 @@ describe('App', () => {
 
   it('browses a directory selection and keeps same-named Markdown files distinct', async () => {
     const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
     const { container } = render(<App />)
     const folderInput = container.querySelector('input[webkitdirectory]')
     Object.defineProperty(folderInput, 'webkitdirectory', { value: true })
@@ -123,6 +126,15 @@ describe('App', () => {
     guides.focus()
     await user.keyboard('{Enter}')
     const nested = within(guides.closest('li'))
+    const nestedOptions = nested.getByRole('button', { name: 'Options for Intro.MD' })
+    await user.click(nestedOptions)
+    await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('# Guide'))
+    expect(await screen.findByText('Markdown copied.')).toBeVisible()
+    expect(nestedOptions).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Intro' })).toBeInTheDocument()
+    expect(nested.getByRole('button', { name: 'Intro.MD' })).not.toHaveAttribute('aria-current')
+
     await user.click(nested.getByRole('button', { name: 'Intro.MD' }))
     expect(await screen.findByRole('heading', { name: 'Guide' })).toBeInTheDocument()
     expect(nested.getByRole('button', { name: 'Intro.MD' })).toHaveAttribute('aria-current', 'true')
@@ -167,6 +179,38 @@ describe('App', () => {
     fireEvent.keyDown(window, { key: 'r', ctrlKey: true })
     expect(await screen.findByRole('heading', { name: 'Updated native file' })).toBeInTheDocument()
     expect(readFileFromPath).toHaveBeenCalledWith('C:\\Notes\\Guide\\Start.md')
+
+    await user.click(screen.getByRole('button', { name: 'Options for Start.md' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
+    expect(await screen.findByText('Markdown copied.')).toBeVisible()
+    expect(writeNativeClipboardText).toHaveBeenLastCalledWith('# Updated native file')
+    expect(read).toHaveBeenCalledOnce()
+  })
+
+  it('retries after a folder read fails and copies an empty file without opening it', async () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    const read = vi.fn().mockRejectedValueOnce(new Error('File unavailable')).mockResolvedValue('')
+    pickFolderFromDialog.mockResolvedValue({
+      name: 'Notes',
+      entries: [{ kind: 'file', name: 'empty.md', read }],
+    })
+    writeNativeClipboardText.mockClear()
+
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+    const options = await screen.findByRole('button', { name: 'Options for empty.md' })
+    await user.click(options)
+    await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
+    expect(await screen.findByText('Could not copy Markdown. Try again.')).toHaveAttribute('role', 'alert')
+    expect(writeNativeClipboardText).not.toHaveBeenCalled()
+
+    await user.click(options)
+    await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
+    expect(await screen.findByText('Markdown copied.')).toBeVisible()
+    expect(writeNativeClipboardText).toHaveBeenCalledWith('')
+    expect(screen.queryByText('Could not copy Markdown. Try again.')).not.toBeInTheDocument()
+    expect(screen.getByText('Select a Markdown file in the sidebar.')).toBeVisible()
   })
 
   it('opens independent numbered drafts from pasted text and lets readers remove them', async () => {
@@ -207,8 +251,10 @@ describe('App', () => {
 
   it('renames an inactive draft with the keyboard and treats pasted titles as input', async () => {
     const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
     render(<App />)
-    pasteText(document.body, '# First')
+    const source = '# First\n\n```js\nconsole.log("café")\n```\n'
+    pasteText(document.body, source)
     pasteText(document.body, '# Second')
     const drafts = within(screen.getByRole('list', { name: 'Draft' }))
 
@@ -228,6 +274,15 @@ describe('App', () => {
     expect(drafts.getByRole('button', { name: 'Revisión técnica' })).toHaveAttribute('title', 'Revisión técnica')
     expect(drafts.getAllByRole('listitem')).toHaveLength(2)
     expect(drafts.getByRole('button', { name: 'Draft 2' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('heading', { name: 'Second' })).toBeInTheDocument()
+
+    const renamedOptions = drafts.getByRole('button', { name: 'Options for Revisión técnica' })
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Rename draft' })).toHaveFocus())
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(await screen.findByText('Markdown copied.')).toBeVisible()
+    expect(writeText).toHaveBeenCalledWith(source)
+    expect(renamedOptions).toHaveFocus()
     expect(screen.getByRole('heading', { name: 'Second' })).toBeInTheDocument()
 
     await user.click(drafts.getByRole('button', { name: 'Revisión técnica' }))
@@ -286,6 +341,8 @@ describe('App', () => {
   it('accepts pastes while reading files and switches between the two sections', async () => {
     Element.prototype.scrollIntoView = vi.fn()
     const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValueOnce(new Error('Clipboard permission denied'))
     const { container } = render(<App />)
     await user.upload(container.querySelector('input[type="file"]'), new File(['# Open file'], 'file.md'))
 
@@ -294,6 +351,13 @@ describe('App', () => {
     const files = within(screen.getByRole('list', { name: 'Files' }))
     await user.click(files.getByRole('button', { name: 'Options for file.md' }))
     expect(screen.queryByRole('menuitem', { name: 'Rename draft' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
+    expect(await screen.findByText('Could not copy Markdown. Try again.')).toBeVisible()
+    await user.click(files.getByRole('button', { name: 'Options for file.md' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
+    expect(await screen.findByText('Markdown copied.')).toBeVisible()
+    expect(writeText).toHaveBeenLastCalledWith('# Open file')
+    expect(screen.getByRole('heading', { name: 'Pasted draft' })).toBeInTheDocument()
     await user.click(files.getByRole('button', { name: 'file.md' }))
     expect(screen.getByRole('heading', { name: 'Open file' })).toBeInTheDocument()
     const drafts = within(screen.getByRole('list', { name: 'Draft' }))
