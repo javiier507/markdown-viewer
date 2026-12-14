@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import DocumentListItem from './DocumentListItem.jsx'
 
-export default function DocumentList({ documents, labelledBy, activeId, activeItemRef, onSelect, onRemove, onRefresh, onRename }) {
+export default function DocumentList({
+  documents, labelledBy, activeId, activeItemRef, onSelect, onRemove, onRefresh, onRename, onCopyMarkdown,
+}) {
   const [editingId, setEditingId] = useState(null)
 
   return (
@@ -20,6 +22,7 @@ export default function DocumentList({ documents, labelledBy, activeId, activeIt
             isEditing={editingId === document.id}
             onEditChange={onRename && setEditingId}
             onRename={onRename}
+            onCopyMarkdown={onCopyMarkdown}
           />
         )
       })}

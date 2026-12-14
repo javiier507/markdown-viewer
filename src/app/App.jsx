@@ -9,6 +9,7 @@ import { isTauri, pickFilesFromDialog } from '../platform/tauri/pickFilesFromDia
 import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
 import { folderFromFiles, pickBrowserFolder } from '../platform/web/pickFolder.js'
 import { useInstallPrompt } from '../platform/web/useInstallPrompt.js'
+import { writeClipboardText } from '../platform/writeClipboardText.js'
 import { useFileDrop } from '../features/library/useFileDrop.js'
 import HiddenFileInput from '../features/library/HiddenFileInput.jsx'
 import Sidebar from '../features/library/Sidebar.jsx'
@@ -180,6 +181,7 @@ function App() {
           onRemove={removeDocument}
           onRenameDraft={renameDraft}
           onRefresh={refreshFile}
+          writeClipboardText={writeClipboardText}
           onInstall={onInstall}
           onToggleCollapse={toggleSidebar}
         />

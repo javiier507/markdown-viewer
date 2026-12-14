@@ -175,6 +175,21 @@
   overflow-y: auto;
 }
 
+.sidebar__copy-message {
+  flex-shrink: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.sidebar__copy-message:not(:empty) {
+  padding: 8px 16px;
+}
+
+.sidebar__copy-message--error {
+  color: var(--danger);
+}
+
 .file-list {
   list-style: none;
   margin: 0;
