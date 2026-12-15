@@ -19,6 +19,9 @@ vi.mock('../platform/tauri/pickFilesFromDialog.js', async (importOriginal) => ({
 }))
 vi.mock('../platform/tauri/pickFolderFromDialog.js', () => ({ pickFolderFromDialog: vi.fn() }))
 vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeText: vi.fn() }))
+vi.mock('@tauri-apps/api/webview', () => ({
+  getCurrentWebview: () => ({ setZoom: vi.fn().mockResolvedValue(undefined) }),
+}))
 
 vi.mock('../features/reader/mermaid.js', () => ({
   renderDiagram: vi.fn().mockResolvedValue('<svg viewBox="0 0 400 200"><text>Diagram</text></svg>'),

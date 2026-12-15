@@ -7,6 +7,8 @@ import { useTauriFileDrop } from '../platform/tauri/useTauriFileDrop.js'
 import { readFileFromPath } from '../platform/tauri/readFileFromPath.js'
 import { isTauri, pickFilesFromDialog } from '../platform/tauri/pickFilesFromDialog.js'
 import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
+import { useWebviewZoom } from '../platform/tauri/useWebviewZoom.js'
+import ZoomIndicator from '../platform/tauri/ZoomIndicator.jsx'
 import { folderFromFiles, pickBrowserFolder } from '../platform/web/pickFolder.js'
 import { useInstallPrompt } from '../platform/web/useInstallPrompt.js'
 import { writeClipboardText } from '../platform/writeClipboardText.js'
@@ -41,6 +43,7 @@ function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const activeItemRef = useScrollActiveIntoView(activeId, isSidebarCollapsed)
   const sidebarRef = useRef(null)
+  const zoom = useWebviewZoom()
 
   const collapseSidebarOnCompactScreen = useCallback(() => {
     if (!window.matchMedia('(max-width: 1024px)').matches) return
@@ -206,6 +209,7 @@ function App() {
           <div className="app__drop-message">Drop Markdown files to open</div>
         </div>
       )}
+      {zoom.active && <ZoomIndicator label={zoom.label} visible={zoom.visible} />}
     </div>
   )
 }
