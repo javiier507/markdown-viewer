@@ -16,7 +16,7 @@ export default defineConfig(async () => ({
       injectRegister: false,
       registerType: 'prompt',
       devOptions: { enabled: false },
-      includeAssets: ['favicon.svg', 'icons.svg', 'pwa/*.png'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'favicon-32.png', 'icons.svg', 'pwa/*.png'],
       manifest: {
         name: 'Markdown Viewer',
         short_name: 'Markdown Viewer',
