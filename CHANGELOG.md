@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/javiier507/markdown-viewer/compare/markdown-viewer-v0.1.3...markdown-viewer-v0.1.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* **reader:** display local markdown images in desktop app ([#21](https://github.com/javiier507/markdown-viewer/issues/21)) ([1c92aca](https://github.com/javiier507/markdown-viewer/commit/1c92aca67a18c6f1e378c062912ad74b98963a7c))
+
 ## [0.1.3](https://github.com/javiier507/markdown-viewer/compare/markdown-viewer-v0.1.2...markdown-viewer-v0.1.3) (2026-12-15)
 
 
