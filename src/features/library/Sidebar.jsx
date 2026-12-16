@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import './library.css'
 import InstallIcon from '../../shared/ui/icons/InstallIcon.jsx'
 import PlusIcon from '../../shared/ui/icons/PlusIcon.jsx'
@@ -24,12 +25,37 @@ export default function Sidebar({
   onRemove,
   onRenameDraft,
   onRefresh,
+  writeClipboardText,
   onInstall,
   onToggleCollapse,
 }) {
   const toggleLabel = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const files = documents.filter((document) => document.kind === 'file')
   const drafts = documents.filter((document) => document.kind === 'draft')
+  const copyInProgress = useRef(false)
+  const [copyStatus, setCopyStatus] = useState('')
+  const [copyError, setCopyError] = useState('')
+
+  async function copyMarkdown(content) {
+    if (copyInProgress.current) return
+    copyInProgress.current = true
+    setCopyStatus('Copying Markdown…')
+    setCopyError('')
+    try {
+      await writeClipboardText(typeof content === 'function' ? content() : content)
+      setCopyStatus('Markdown copied.')
+    } catch {
+      setCopyStatus('')
+      setCopyError('Could not copy Markdown. Try again.')
+    } finally {
+      copyInProgress.current = false
+    }
+  }
+
+  function copyFolderFile(folderId, entry) {
+    const opened = documents.find((item) => item.folderId === folderId && item.entry === entry)
+    return copyMarkdown(opened?.content ?? (() => entry.read()))
+  }
 
   return (
     <aside ref={ref} className={`sidebar${isCollapsed ? ' sidebar--collapsed' : ''}`}>
@@ -56,6 +82,7 @@ export default function Sidebar({
             onSelect={onSelect}
             onRemove={onRemove}
             onRefresh={onRefresh}
+            onCopyMarkdown={copyMarkdown}
           />
           <header className="sidebar__header">
             <DraftHeading key={isCollapsed ? 'collapsed' : 'expanded'} />
@@ -69,6 +96,7 @@ export default function Sidebar({
             onSelect={onSelect}
             onRemove={onRemove}
             onRename={onRenameDraft}
+            onCopyMarkdown={copyMarkdown}
           />
           <header className="sidebar__header">
             <h2 id="sidebar-folders" className="sidebar__title">Folders</h2>
@@ -91,8 +119,11 @@ export default function Sidebar({
             activeItemRef={activeItemRef}
             onOpen={onOpenFolderFile}
             onClose={onCloseFolder}
+            onCopyMarkdown={copyFolderFile}
           />
         </div>
+        <p className="sidebar__copy-message" role="status">{copyStatus}</p>
+        <p className="sidebar__copy-message sidebar__copy-message--error" role="alert">{copyError}</p>
       </div>
 
       <footer className="sidebar__footer">

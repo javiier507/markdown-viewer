@@ -3,6 +3,8 @@ import ChevronIcon from '../../shared/ui/icons/ChevronIcon.jsx'
 import CloseIcon from '../../shared/ui/icons/CloseIcon.jsx'
 import FileIcon from '../../shared/ui/icons/FileIcon.jsx'
 import FolderIcon from '../../shared/ui/icons/FolderIcon.jsx'
+import FileItemMenu, { CopyMarkdownMenuItem } from './FileItemMenu.jsx'
+import { useFloatingMenu } from './useFloatingMenu.js'
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -11,8 +13,9 @@ function compareEntries(first, second) {
   return collator.compare(first.name, second.name)
 }
 
-function FolderFile({ entry, depth, isActive, itemRef, onOpen }) {
+function FolderFile({ entry, depth, isActive, itemRef, onOpen, onCopyMarkdown }) {
   const [error, setError] = useState(false)
+  const menu = useFloatingMenu()
 
   async function openFile() {
     setError(false)
@@ -37,13 +40,18 @@ function FolderFile({ entry, depth, isActive, itemRef, onOpen }) {
           <FileIcon />
           <span className="file-item__name">{entry.name}</span>
         </button>
+        {onCopyMarkdown && (
+          <FileItemMenu name={entry.name} menu={menu}>
+            <CopyMarkdownMenuItem menu={menu} onCopy={() => onCopyMarkdown(entry)} />
+          </FileItemMenu>
+        )}
       </div>
       {error && <p className="folder-list__status folder-list__status--error" role="alert">Could not open {entry.name}.</p>}
     </li>
   )
 }
 
-function FolderNode({ folder, depth, onClose, activeEntry, activeItemRef, onOpen }) {
+function FolderNode({ folder, depth, onClose, activeEntry, activeItemRef, onOpen, onCopyMarkdown }) {
   const [isExpanded, setIsExpanded] = useState(depth === 0)
   const [loadedEntries, setLoadedEntries] = useState(null)
   const [status, setStatus] = useState(null)
@@ -107,6 +115,7 @@ function FolderNode({ folder, depth, onClose, activeEntry, activeItemRef, onOpen
                 activeEntry={activeEntry}
                 activeItemRef={activeItemRef}
                 onOpen={onOpen}
+                onCopyMarkdown={onCopyMarkdown}
               />
             ) : (
               <FolderFile
@@ -116,6 +125,7 @@ function FolderNode({ folder, depth, onClose, activeEntry, activeItemRef, onOpen
                 isActive={entry === activeEntry}
                 itemRef={entry === activeEntry ? activeItemRef : null}
                 onOpen={onOpen}
+                onCopyMarkdown={onCopyMarkdown}
               />
             ))}
           </ul>
@@ -125,7 +135,7 @@ function FolderNode({ folder, depth, onClose, activeEntry, activeItemRef, onOpen
   )
 }
 
-export default function FolderList({ folders, activeDocument, activeItemRef, onOpen, onClose }) {
+export default function FolderList({ folders, activeDocument, activeItemRef, onOpen, onClose, onCopyMarkdown }) {
   return (
     <ul className="file-list" aria-labelledby="sidebar-folders">
       {folders.map((folder) => (
@@ -136,6 +146,7 @@ export default function FolderList({ folders, activeDocument, activeItemRef, onO
           activeEntry={activeDocument?.folderId === folder.id ? activeDocument.entry : null}
           activeItemRef={activeItemRef}
           onOpen={(entry) => onOpen(folder.id, entry)}
+          onCopyMarkdown={onCopyMarkdown && ((entry) => onCopyMarkdown(folder.id, entry))}
           onClose={() => onClose(folder.id)}
         />
       ))}
