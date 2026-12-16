@@ -97,6 +97,36 @@ describe('App', () => {
     expect(container.querySelector('.sidebar')).toBeNull()
   })
 
+  it('resolves native document images against the opened file and preserves web images', async () => {
+    const path = 'C:\\Notes\\Guide\\Start.md'
+    const invoke = vi.fn().mockResolvedValue(['relative.png', 'absolute.png', 'file.png', null])
+    vi.stubGlobal('__TAURI_INTERNALS__', {
+      invoke,
+      convertFileSrc: (path) => `http://asset.localhost/${path}`,
+    })
+    render(<App />)
+    act(() => tauri.openFile({ path, name: 'Start.md', content: [
+      '![Relative](<../Pictures/my photo.png>)',
+      '![Absolute](C:\\Pictures\\photo.png)',
+      '<img alt="File URL" src="file:///C:/Pictures/photo.png" onerror="alert(1)">',
+      '![Missing](missing.png)',
+      '![Web](https://example.com/photo.png)',
+      '<img alt="Injected" data-local-image="unrequested.png" src="javascript:alert(2)">',
+    ].join('\n\n') }))
+
+    await waitFor(() => expect(screen.getByAltText('Relative')).toHaveAttribute('src', 'http://asset.localhost/relative.png'))
+    expect(screen.getByAltText('Absolute')).toHaveAttribute('src', 'http://asset.localhost/absolute.png')
+    expect(screen.getByAltText('File URL')).toHaveAttribute('src', 'http://asset.localhost/file.png')
+    expect(screen.getByAltText('File URL')).not.toHaveAttribute('onerror')
+    expect(screen.getByAltText('Missing')).not.toHaveAttribute('src')
+    expect(screen.getByAltText('Web')).toHaveAttribute('src', 'https://example.com/photo.png')
+    expect(screen.getByAltText('Injected')).not.toHaveAttribute('src')
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('resolve_local_images', {
+      documentPath: path,
+      sources: ['../Pictures/my%20photo.png', 'C:%5CPictures%5Cphoto.png', 'file:///C:/Pictures/photo.png', 'missing.png'],
+    }, undefined)
+  })
+
   it('browses a directory selection and keeps same-named Markdown files distinct', async () => {
     const user = userEvent.setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')

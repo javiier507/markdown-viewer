@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { useOpenDocuments } from '../features/library/useOpenDocuments.js'
 import { useScrollActiveIntoView } from '../features/library/useScrollActiveIntoView.js'
 import { useTauriOpenFile } from '../platform/tauri/useTauriOpenFile.js'
 import { useTauriFileDrop } from '../platform/tauri/useTauriFileDrop.js'
 import { readFileFromPath } from '../platform/tauri/readFileFromPath.js'
+import { resolveLocalImages } from '../platform/tauri/resolveLocalImages.js'
 import { isTauri, pickFilesFromDialog } from '../platform/tauri/pickFilesFromDialog.js'
 import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
 import { useWebviewZoom } from '../platform/tauri/useWebviewZoom.js'
@@ -44,6 +45,10 @@ function App() {
   const activeItemRef = useScrollActiveIntoView(activeId, isSidebarCollapsed)
   const sidebarRef = useRef(null)
   const zoom = useWebviewZoom()
+  const documentPath = activeDocument?.path
+  const resolveImages = useMemo(() => documentPath && isTauri()
+    ? (sources) => resolveLocalImages(documentPath, sources)
+    : undefined, [documentPath])
 
   const collapseSidebarOnCompactScreen = useCallback(() => {
     if (!window.matchMedia('(max-width: 1024px)').matches) return
@@ -192,7 +197,7 @@ function App() {
 
       <main className="content">
         {activeDocument ? (
-          <MarkdownView key={activeId} content={activeDocument.content} />
+          <MarkdownView key={activeId} content={activeDocument.content} resolveImages={resolveImages} />
         ) : folders.length > 0 ? (
           <div className="empty-state">Select a Markdown file in the sidebar.</div>
         ) : (

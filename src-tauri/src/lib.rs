@@ -7,6 +7,7 @@ use tauri::Emitter;
 use tauri::Manager;
 
 mod folders;
+mod local_images;
 
 #[cfg(target_os = "linux")]
 mod linux_theme {
@@ -147,6 +148,7 @@ pub fn run() {
             take_pending_file,
             read_dropped_files,
             read_file,
+            local_images::resolve_local_images,
             folders::pick_folder,
             folders::list_folder
         ])
