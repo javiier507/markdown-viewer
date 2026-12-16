@@ -15,7 +15,7 @@ A focused reader for local Markdown files. Open multiple documents, move between
 
 ## Development
 
-See [CLAUDE.md](./CLAUDE.md) for repository rules and agent skills.
+See [AGENTS.md](./AGENTS.md) for repository rules and agent skills.
 
 ### Prerequisites
 
