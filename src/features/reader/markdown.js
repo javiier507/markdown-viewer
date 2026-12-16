@@ -1,7 +1,19 @@
 import { marked } from 'marked'
 import { markedHighlight } from 'marked-highlight'
 import hljs from 'highlight.js'
-import DOMPurify from 'dompurify'
+import createDOMPurify from 'dompurify'
+
+const purifier = createDOMPurify(window)
+const localImageSources = new WeakMap()
+
+purifier.addHook('uponSanitizeAttribute', (element, attribute) => {
+  if (element.tagName !== 'IMG' || attribute.attrName !== 'src') return
+  const source = attribute.attrValue.trim()
+  if (/^(?:file:|[a-z]:(?:[\\/]|%5c))/i.test(source) ||
+      (source && !/^(?:[a-z][a-z\d+.-]*:|\/\/|[?#])/i.test(source))) {
+    localImageSources.set(element, source)
+  }
+})
 
 marked.use(
   { gfm: true, breaks: false },
@@ -16,13 +28,24 @@ marked.use(
   }),
 )
 
-export function renderMarkdown(text) {
+export function renderMarkdown(text, resolveLocalImages = false) {
   if (!text) return ''
   // marked.parse() is synchronous here — no async extensions are configured
-  const body = DOMPurify.sanitize(marked.parse(text), {
+  const body = purifier.sanitize(marked.parse(text), {
     RETURN_DOM: true,
     FORBID_TAGS: ['form', 'button', 'textarea', 'select', 'option'],
+    FORBID_ATTR: ['data-local-image'],
   })
+
+  if (resolveLocalImages) {
+    body.querySelectorAll('img').forEach((image) => {
+      const source = localImageSources.get(image)
+      if (!source) return
+      image.removeAttribute('src')
+      image.removeAttribute('srcset')
+      image.setAttribute('data-local-image', source)
+    })
+  }
 
   body.querySelectorAll('a[href]').forEach((link) => {
     const href = link.getAttribute('href').trim()

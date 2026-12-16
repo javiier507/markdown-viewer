@@ -19,8 +19,9 @@ const EXPAND_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"
   <path d="M10 2h4v4m0-4-5 5M6 14H2v-4m0 4 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`
 
-export default function MarkdownView({ content }) {
-  const html = useMemo(() => renderMarkdown(content), [content])
+export default function MarkdownView({ content, resolveImages }) {
+  const hasImageResolver = Boolean(resolveImages)
+  const html = useMemo(() => renderMarkdown(content, hasImageResolver), [content, hasImageResolver])
   // Keep this prop stable so React does not reset enhanced DOM on unrelated renders.
   const markup = useMemo(() => ({ __html: html }), [html])
   const bodyRef = useRef(null)
@@ -29,6 +30,30 @@ export default function MarkdownView({ content }) {
   if (selectedDiagram && selectedDiagram.html !== html) setSelectedDiagram(null)
 
   useEffect(() => attachAnchorNavigation(bodyRef.current), [html])
+
+  useEffect(() => {
+    if (!resolveImages) return
+    const images = new Map()
+    for (const image of bodyRef.current.querySelectorAll('img[data-local-image]')) {
+      const source = image.dataset.localImage
+      if (!images.has(source)) images.set(source, [])
+      images.get(source).push(image)
+      image.removeAttribute('src')
+    }
+    if (images.size === 0) return
+
+    let active = true
+    const sources = [...images.keys()]
+    resolveImages(sources).then((urls) => {
+      if (!active) return
+      urls.forEach((url, i) => {
+        if (url) images.get(sources[i]).forEach((image) => image.setAttribute('src', url))
+      })
+    }).catch(() => {
+      // Keep the image's alt text available when a file cannot be loaded.
+    })
+    return () => { active = false }
+  }, [html, resolveImages])
 
   useEffect(() => {
     if (!bodyRef.current) return
