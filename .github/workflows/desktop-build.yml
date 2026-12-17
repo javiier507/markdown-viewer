@@ -10,7 +10,7 @@ name: Desktop builds
 # Packages:
 # - Windows: NSIS (.exe) and MSI
 # - macOS: DMG and a zipped .app
-# - Linux: DEB, RPM, .tar.gz, AppImage, and Flatpak
+# - Linux: DEB, RPM, .tar.gz, and Flatpak
 on:
   workflow_dispatch:
     inputs:
@@ -164,67 +164,6 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ case(inputs.tag_name == '', 7, 1) }}
 
-  linux-appimage:
-    name: Linux AppImage
-    # Ubuntu 22.04 links the AppImage against an older glibc so it still runs
-    # on distributions older than Ubuntu 24.04.
-    runs-on: ubuntu-22.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Linux system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            pkg-config \
-            libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            xdg-utils \
-            libfuse2 \
-            libssl-dev \
-            build-essential \
-            file \
-            libxdo-dev
-
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.24.0
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: pnpm
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-          key: appimage
-
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
-
-      # linuxdeploy's strip cannot read .relr.dyn sections in newer system
-      # libraries. Skip stripping so packaging can finish.
-      - name: Build AppImage
-        run: pnpm tauri:build:appimage
-        env:
-          NO_STRIP: 'true'
-
-      - name: Upload AppImage
-        uses: actions/upload-artifact@v7
-        with:
-          name: linux-appimage-x64
-          path: src-tauri/target/release/bundle/appimage/*.AppImage
-          if-no-files-found: error
-          retention-days: ${{ case(inputs.tag_name == '', 7, 1) }}
-
   macos:
     name: macOS (DMG + app)
     runs-on: macos-latest
@@ -350,12 +289,11 @@ jobs:
     needs:
       - windows
       - linux-rpm-deb
-      - linux-appimage
       - macos
       - flatpak
     # `always()` so the result checks run after a failed build. The job still
     # does nothing useful unless every package succeeded.
-    if: ${{ always() && needs.windows.result == 'success' && needs.linux-rpm-deb.result == 'success' && needs.linux-appimage.result == 'success' && needs.macos.result == 'success' && needs.flatpak.result == 'success' }}
+    if: ${{ always() && needs.windows.result == 'success' && needs.linux-rpm-deb.result == 'success' && needs.macos.result == 'success' && needs.flatpak.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -377,7 +315,7 @@ jobs:
             exit 1
           fi
 
-          # Publish only the nine installer packages. Anything else, including
+          # Publish only the eight installer packages. Anything else, including
           # Vite output that a broad dist/* upload used to attach, is an error.
           unexpected=()
           packages=()
@@ -386,7 +324,7 @@ jobs:
           while IFS= read -r -d '' file; do
             base="$(basename "$file")"
             case "${base}" in
-              *.app.zip|*.tar.gz|*.exe|*.msi|*.deb|*.rpm|*.AppImage|*.flatpak|*.dmg)
+              *.app.zip|*.tar.gz|*.exe|*.msi|*.deb|*.rpm|*.flatpak|*.dmg)
                 packages+=("${file}")
                 ;;
               *)
@@ -399,13 +337,13 @@ jobs:
           status=0
           if ((${#unexpected[@]} > 0)); then
             echo "::error::Refusing to publish ${#unexpected[@]} unexpected artifact file(s)." >&2
-            echo "Unexpected files in release artifacts. Allowed types: .exe, .msi, .deb, .rpm, .AppImage, .flatpak, .tar.gz, .app.zip, .dmg" >&2
+            echo "Unexpected files in release artifacts. Allowed types: .exe, .msi, .deb, .rpm, .flatpak, .tar.gz, .app.zip, .dmg" >&2
             printf '  %s\n' "${unexpected[@]}" >&2
             status=1
           fi
-          if ((${#packages[@]} != 9)); then
-            echo "::error::Expected exactly 9 release packages, found ${#packages[@]}." >&2
-            echo "Expected exactly 9 release packages (Windows setup .exe and .msi, .deb, .rpm, Linux .tar.gz, .AppImage, .flatpak, macOS .dmg and .app.zip), found ${#packages[@]}." >&2
+          if ((${#packages[@]} != 8)); then
+            echo "::error::Expected exactly 8 release packages, found ${#packages[@]}." >&2
+            echo "Expected exactly 8 release packages (Windows setup .exe and .msi, .deb, .rpm, Linux .tar.gz, .flatpak, macOS .dmg and .app.zip), found ${#packages[@]}." >&2
             if ((${#packages[@]} > 0)); then
               printf '  %s\n' "${packages[@]}" >&2
             fi
@@ -427,8 +365,8 @@ jobs:
           (
             cd upload
             mapfile -t names < <(find . -type f -printf '%P\n' | LC_ALL=C sort)
-            if ((${#names[@]} != 9)); then
-              echo "Expected exactly 9 packages to checksum, found ${#names[@]}." >&2
+            if ((${#names[@]} != 8)); then
+              echo "Expected exactly 8 packages to checksum, found ${#names[@]}." >&2
               printf '  %s\n' "${names[@]}" >&2
               exit 1
             fi
@@ -441,8 +379,8 @@ jobs:
             exit 1
           fi
           checksum_lines="$(grep -cve '^$' upload/SHA256SUMS)"
-          if [[ "${checksum_lines}" -ne 9 ]]; then
-            echo "SHA256SUMS must list exactly 9 packages, found ${checksum_lines}." >&2
+          if [[ "${checksum_lines}" -ne 8 ]]; then
+            echo "SHA256SUMS must list exactly 8 packages, found ${checksum_lines}." >&2
             exit 1
           fi
           if grep -q '[[:space:]]SHA256SUMS$' upload/SHA256SUMS; then
