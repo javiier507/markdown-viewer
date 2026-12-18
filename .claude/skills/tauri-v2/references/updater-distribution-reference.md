@@ -112,8 +112,7 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
 
 ### Linux
 - No mandatory code signing, but packaging for distros matters.
-- **Bundle types:** `.deb` (Debian/Ubuntu), `.rpm` (Fedora/RHEL), `.AppImage` (universal).
-- AppImage is portable but unsigned.
+- **Bundle types:** `.deb` (Debian/Ubuntu) and `.rpm` (Fedora/RHEL). Flatpak and `.tar.gz` are packaged outside the Tauri bundler.
 - For store distribution: use appropriate store SDK.
 
 ## Part 3: Bundle Configuration
@@ -122,7 +121,7 @@ Key `bundle` section in `tauri.conf.json`:
 {
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["deb", "rpm", "nsis", "msi", "app", "dmg"],
     "identifier": "com.example.myapp",
     "icon": ["icons/32x32.png", "icons/icon.icns", "icons/icon.ico"],
     "resources": [],

@@ -174,7 +174,7 @@ async fn good(name: String) -> String {
     },
     "bundle": {
         "active": true,
-        "targets": "all",
+        "targets": ["deb", "rpm", "nsis", "msi", "app", "dmg"],
         "icon": ["icons/icon.icns", "icons/icon.ico", "icons/icon.png"]
     }
 }
@@ -183,6 +183,7 @@ async fn good(name: String) -> String {
 **Key settings:**
 - `build.devUrl`: Must match your frontend dev server port
 - `app.security.capabilities`: Array of capability file identifiers
+- `bundle.targets`: Explicit installer list. Linux builds `deb` and `rpm`.
 
 **Plugin configuration** — Some plugins require additional `tauri.conf.json` blocks (e.g., `store`, `updater`). Always check the specific plugin docs at `v2.tauri.app/plugin/<plugin-name>/` for required config keys.
 
