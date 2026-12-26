@@ -44,7 +44,8 @@ export default function Sidebar({
     try {
       await writeClipboardText(typeof content === 'function' ? content() : content)
       setCopyStatus('Markdown copied.')
-    } catch {
+    } catch (error) {
+      console.warn('copy markdown failed:', error)
       setCopyStatus('')
       setCopyError('Could not copy Markdown. Try again.')
     } finally {

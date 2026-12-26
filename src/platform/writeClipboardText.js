@@ -3,8 +3,8 @@ import { isTauri } from './tauri/pickFilesFromDialog.js'
 export async function writeClipboardText(content) {
   if (isTauri()) {
     const text = await content
-    const { writeText } = await import('@tauri-apps/plugin-clipboard-manager')
-    await writeText(text)
+    const { invoke } = await import('@tauri-apps/api/core')
+    await invoke('write_clipboard_text', { text })
     return
   }
 
