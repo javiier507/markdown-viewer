@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use tauri::Emitter;
 use tauri::Manager;
 
+mod clipboard;
 mod folders;
 mod local_images;
 
@@ -138,10 +139,14 @@ pub fn run() {
         }));
     }
 
+    #[cfg(not(target_os = "linux"))]
+    {
+        builder = builder.plugin(tauri_plugin_clipboard_manager::init());
+    }
+
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(PendingFile::default())
         .manage(folders::OpenFolders::default())
         .invoke_handler(tauri::generate_handler![
@@ -149,6 +154,7 @@ pub fn run() {
             read_dropped_files,
             read_file,
             local_images::resolve_local_images,
+            clipboard::write_clipboard_text,
             folders::pick_folder,
             folders::list_folder
         ])

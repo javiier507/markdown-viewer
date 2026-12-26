@@ -5,7 +5,6 @@ import App from './App.jsx'
 import { readFileFromPath } from '../platform/tauri/readFileFromPath.js'
 import { pickFilesFromDialog } from '../platform/tauri/pickFilesFromDialog.js'
 import { pickFolderFromDialog } from '../platform/tauri/pickFolderFromDialog.js'
-import { writeText as writeNativeClipboardText } from '@tauri-apps/plugin-clipboard-manager'
 
 const tauri = vi.hoisted(() => ({ openFile: null }))
 vi.mock('../platform/tauri/useTauriOpenFile.js', () => ({
@@ -18,7 +17,6 @@ vi.mock('../platform/tauri/pickFilesFromDialog.js', async (importOriginal) => ({
   pickFilesFromDialog: vi.fn(),
 }))
 vi.mock('../platform/tauri/pickFolderFromDialog.js', () => ({ pickFolderFromDialog: vi.fn() }))
-vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeText: vi.fn() }))
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({ setZoom: vi.fn().mockResolvedValue(undefined) }),
 }))
@@ -180,7 +178,8 @@ describe('App', () => {
   })
 
   it('loads native subfolders on expansion and refreshes a selected Markdown file', async () => {
-    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    const invoke = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke })
     const read = vi.fn().mockResolvedValue('# Native file')
     const loadEntries = vi.fn().mockResolvedValue([
       { kind: 'file', name: 'Start.md', path: 'C:\\Notes\\Guide\\Start.md', read },
@@ -216,18 +215,18 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Options for Start.md' }))
     await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
     expect(await screen.findByText('Markdown copied.')).toBeVisible()
-    expect(writeNativeClipboardText).toHaveBeenLastCalledWith('# Updated native file')
+    expect(invoke).toHaveBeenLastCalledWith('write_clipboard_text', { text: '# Updated native file' }, undefined)
     expect(read).toHaveBeenCalledOnce()
   })
 
   it('retries after a folder read fails and copies an empty file without opening it', async () => {
-    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    const invoke = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke })
     const read = vi.fn().mockRejectedValueOnce(new Error('File unavailable')).mockResolvedValue('')
     pickFolderFromDialog.mockResolvedValue({
       name: 'Notes',
       entries: [{ kind: 'file', name: 'empty.md', read }],
     })
-    writeNativeClipboardText.mockClear()
 
     const user = userEvent.setup()
     render(<App />)
@@ -236,12 +235,12 @@ describe('App', () => {
     await user.click(options)
     await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
     expect(await screen.findByText('Could not copy Markdown. Try again.')).toHaveAttribute('role', 'alert')
-    expect(writeNativeClipboardText).not.toHaveBeenCalled()
+    expect(invoke).not.toHaveBeenCalled()
 
     await user.click(options)
     await user.click(screen.getByRole('menuitem', { name: 'Copy Markdown' }))
     expect(await screen.findByText('Markdown copied.')).toBeVisible()
-    expect(writeNativeClipboardText).toHaveBeenCalledWith('')
+    expect(invoke).toHaveBeenCalledWith('write_clipboard_text', { text: '' }, undefined)
     expect(screen.queryByText('Could not copy Markdown. Try again.')).not.toBeInTheDocument()
     expect(screen.getByText('Select a Markdown file in the sidebar.')).toBeVisible()
   })

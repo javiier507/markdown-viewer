@@ -9,7 +9,6 @@
     "core:default",
     "core:webview:allow-set-webview-zoom",
     "dialog:allow-open",
-    "clipboard-manager:allow-write-text",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
