@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/javiier507/markdown-viewer/compare/markdown-viewer-v0.1.4...markdown-viewer-v0.1.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **desktop:** use native gtk clipboard on linux ([#24](https://github.com/javiier507/markdown-viewer/issues/24)) ([5509d11](https://github.com/javiier507/markdown-viewer/commit/5509d118df3d4a3291938419e9a3c0cec9262928))
+
 ## [0.1.4](https://github.com/javiier507/markdown-viewer/compare/markdown-viewer-v0.1.3...markdown-viewer-v0.1.4) (2026-12-16)
 
 
